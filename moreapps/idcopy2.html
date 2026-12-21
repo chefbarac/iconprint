@@ -1707,10 +1707,7 @@
                     if (side === 'back') {
                         cropAll(); // crops only sides not cropped yet
                         for (let i = 0; i < n; i++) stackBack(i);
-                        // then auto brightness on all pages
-                        state.brightnessAllPref = true;
-                        syncBrightnessPageOptions();
-                        autoBrightness();
+                        document.getElementById('btnAutoBrightness').click();
                     }
 
                     setStatusBatch(side, 'Scanned ' + n + ' ' + sideLabel.toLowerCase(), 'ok');
