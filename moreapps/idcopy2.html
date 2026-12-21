@@ -459,9 +459,10 @@
 
             #printPage {
                 display: flex;
-                flex-direction: column;
+                flex-direction: row;
                 gap: 18px;
                 align-items: flex-start;
+                flex-wrap: nowrap;
             }
 
             .print-page {
@@ -822,6 +823,7 @@
                     position: static;
                     box-shadow: none;
                     gap: 0;
+                    display: block !important;
                 }
                 .print-page {
                     box-shadow: none;
@@ -1783,9 +1785,10 @@
                 previewZoom = z;
                 const pageW = paper.w * PX_PER_MM;
                 const pageH = paper.h * PX_PER_MM;
-                const totalH = state.pageCount * pageH + Math.max(0, state.pageCount - 1) * 18;
+                const totalW = state.pageCount * pageW + Math.max(0, state.pageCount - 1) * 18;
+                const totalH = pageH;
                 wrap.style.transform = "scale(" + z + ")";
-                frame.style.width = Math.ceil(pageW * z) + "px";
+                frame.style.width = Math.ceil(totalW * z) + "px";
                 frame.style.height = Math.ceil(totalH * z) + "px";
                 const pct = document.getElementById("zoomPct");
                 if (pct) pct.textContent = Math.round(z * 100) + "%";
@@ -1802,8 +1805,9 @@
                 const availH = Math.max(120, preview.clientHeight - 120);
                 const pageW = paper.w * PX_PER_MM;
                 const pageH = paper.h * PX_PER_MM;
-                const totalH = state.pageCount * pageH + Math.max(0, state.pageCount - 1) * 18;
-                const fit = Math.min(availW / pageW, availH / totalH);
+                const totalW = state.pageCount * pageW + Math.max(0, state.pageCount - 1) * 18;
+                const totalH = pageH;
+                const fit = Math.min(availW / totalW, availH / totalH);
                 previewZoom = Math.max(0.25, Math.min(8, fit));
                 applyPreviewZoom();
             }
