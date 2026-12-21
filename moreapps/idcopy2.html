@@ -1021,10 +1021,9 @@
                         <select id="paperSize">
                             <option value="short">Short — 8.5 × 11 in (Letter)</option>
                             <option value="long">Long — 8.5 × 13 in</option>
-                            <option value="a4">A4 — 210 × 297 mm</option>
+                            <option value="a4" selected>A4 — 210 × 297 mm</option>
                         </select>
                     </div>
-                    <div class="field hint">Image size is fixed to Short/Letter width. On A4 the image overflows slightly (narrower page).</div>
 
                     <div class="field" style="margin-top: 14px">
                         <label>Paper background color</label>
@@ -1085,7 +1084,7 @@
                     <select id="printPaper">
                         <option value="short">Short / Letter — 8.5 × 11"</option>
                         <option value="long">Long — 8.5 × 13"</option>
-                        <option value="a4">A4 — 8.27 × 11.69"</option>
+                        <option value="a4" selected>A4 — 8.27 × 11.69"</option>
                     </select>
                 </div>
                 <div class="field-row">
@@ -1587,7 +1586,7 @@
                     canvas: canvas,
                     widthPx: canvas.width,
                     heightPx: canvas.height,
-                    offsetXmm: Math.min(0, (paper.w - REFERENCE_WIDTH_MM) / 2),
+                    offsetXmm: (paper.w - (canvas.width * 25.4) / 300) / 2,
                     offsetYmm: defaultY,
                     lastCrop: null,
                 };
@@ -1705,6 +1704,15 @@
                         state.slots[i][side] = makeSlotSideData(part, side);
                     }
 
+                    if (side === 'back') {
+                        cropAll(); // crops only sides not cropped yet
+                        for (let i = 0; i < n; i++) stackBack(i);
+                        // then auto brightness on all pages
+                        state.brightnessAllPref = true;
+                        syncBrightnessPageOptions();
+                        autoBrightness();
+                    }
+
                     setStatusBatch(side, 'Scanned ' + n + ' ' + sideLabel.toLowerCase(), 'ok');
                     log(sideLabel + ' ready (' + n + ' image' + (n>1?'s':'') + ').', 'ok');
                     try { await playPing(); } catch (e) {}
@@ -1723,11 +1731,8 @@
             }
 
             function imagePhysicalSizeMm(data) {
-                const origW = data.originalCanvas.width;
-                const scaleMmPerPx = REFERENCE_WIDTH_MM / origW;
-                const wMm = data.widthPx * scaleMmPerPx;
-                const hMm = data.heightPx * scaleMmPerPx;
-                return { wMm, hMm };
+                const mmPerPx = 25.4 / 300; // scan resolution
+                return { wMm: data.widthPx * mmPerPx, hMm: data.heightPx * mmPerPx };
             }
 
             function renderLayout() {
@@ -1735,8 +1740,7 @@
                 const page = document.getElementById("printPage");
                 page.innerHTML = "";
 
-                const overflowNote = paper.w < REFERENCE_WIDTH_MM ? " - image overflows slightly" : "";
-                document.getElementById("pageDims").textContent = `${paper.label} ${paper.w} x ${paper.h} mm (${state.pageCount} page${state.pageCount>1?'s':''})${overflowNote}`;
+                document.getElementById("pageDims").textContent = `${paper.label} ${paper.w} x ${paper.h} mm (${state.pageCount} page${state.pageCount>1?'s':''})`;
 
                 for (let i = 0; i < state.pageCount; i++) {
                     const sheet = document.createElement('div');
@@ -2444,6 +2448,7 @@
                     wFrac: w / rotatedFull.width,
                     hFrac: h / rotatedFull.height,
                 };
+                stackBack(slotIndex);
                 return { w: w, h: h };
             }
 
@@ -2457,6 +2462,15 @@
                 log(`ID ${slotIndex + 1} ${side} cropped to ${r.w}×${r.h}px${rotLabel}.`, "ok");
                 closeCrop();
                 renderLayout();
+            }
+
+            /** Put the back right below the front's bottom edge, centred on it. */
+            function stackBack(i) {
+                const { front, back } = state.slots[i];
+                if (!front || !back) return;
+                const f = imagePhysicalSizeMm(front), b = imagePhysicalSizeMm(back);
+                back.offsetXmm = front.offsetXmm + (f.wMm - b.wMm) / 2;
+                back.offsetYmm = front.offsetYmm + f.hMm;
             }
 
             /** Auto-crop every scanned side that has not been cropped yet. */
@@ -2869,7 +2883,7 @@
                 let lastW = currentPaper().w, lastH = currentPaper().h;
                 document.getElementById("paperSize").addEventListener("change", () => {
                     const p = currentPaper();
-                    const dx = Math.min(0, (p.w - REFERENCE_WIDTH_MM) / 2) - Math.min(0, (lastW - REFERENCE_WIDTH_MM) / 2);
+                    const dx = (p.w - lastW) / 2;
                     const dyBack = (p.h - lastH) * 0.5;
                     state.slots.forEach((sl) => {
                         if (sl.front) sl.front.offsetXmm += dx;
