@@ -2239,28 +2239,37 @@
             }
 
             /**
-             * Find the ID card's bounding box on a canvas whose scanner background
-             * has already been whitened. Works on an 8 px grid: a cell is "ink" if
-             * enough of its pixels are non-white. Ink cells are grouped (after a
-             * small dilation) and tiny groups (dust) are dropped. The result is
-             * padded by PAD_MM. Returns {x, y, w, h} in canvas px, or null.
+             * Find the ID card on a canvas whose scanner background has already
+             * been whitened. The card is treated as the biggest CONTINUOUS block
+             * of content, so dirt, streaks and specks on the scanner glass (which
+             * are thin and detached) are ignored instead of stretching the box.
+             *
+             * Works on an 8 px grid. A cell is "ink" if enough of it is non-white.
+             *  1. the outermost EDGE_MM of the scan is never considered
+             *  2. thin structures (lines, specks) are removed by a 3x3 opening
+             *     -> "core"; the biggest connected core is the ID body
+             *  3. ink touching that body is kept, plus other thick blocks
+             *     (text, photo, logo) close to it
+             * Result is padded by PAD_MM (never back into the edge band).
+             * Returns {x, y, w, h} in canvas px, or null.
              */
             function detectCardBounds(canvas) {
                 const W = canvas.width, H = canvas.height;
                 if (!W || !H) return null;
-                const CELL = 8, INK_LUM = 225, INK_FRAC = 0.12, PAD_MM = 4;
-                // Ignore the very edge of the scan (scanner lid shadow / dark border):
-                // detection starts EDGE_MM in from every side.
-                const EDGE_MM = 3;
+                const CELL = 8, INK_LUM = 225, INK_FRAC = 0.12, PAD_MM = 4, EDGE_MM = 3;
+                const MERGE_CELLS = Math.round((20 * W) / REFERENCE_WIDTH_MM / CELL); // ~20 mm
+                const MIN_MM = 15;
                 const inset = Math.min(Math.round((EDGE_MM * W) / REFERENCE_WIDTH_MM), Math.floor(Math.min(W, H) / 4));
                 const gw = Math.ceil(W / CELL), gh = Math.ceil(H / CELL);
+                const N = gw * gh;
                 const px = canvas.getContext("2d").getImageData(0, 0, W, H).data;
-                const ink = new Uint8Array(gw * gh);
+
+                const ink = new Uint8Array(N);
                 for (let gy = 0; gy < gh; gy++) {
                     for (let gx = 0; gx < gw; gx++) {
-                        let n = 0, tot = 0;
                         const y1 = Math.min(H, (gy + 1) * CELL), x1 = Math.min(W, (gx + 1) * CELL);
                         if (gx * CELL < inset || gy * CELL < inset || x1 > W - inset || y1 > H - inset) continue; // edge band
+                        let n = 0, tot = 0;
                         for (let y = gy * CELL; y < y1; y += 2) {
                             for (let x = gx * CELL; x < x1; x += 2) {
                                 const i = (y * W + x) * 4;
@@ -2271,65 +2280,132 @@
                         if (tot && n / tot >= INK_FRAC) ink[gy * gw + gx] = 1;
                     }
                 }
-                // dilate by 2 cells so text/photo/border of one card join into one group
-                const dil = new Uint8Array(gw * gh);
-                for (let gy = 0; gy < gh; gy++) {
-                    for (let gx = 0; gx < gw; gx++) {
-                        if (!ink[gy * gw + gx]) continue;
-                        for (let dy = -2; dy <= 2; dy++) {
-                            for (let dx = -2; dx <= 2; dx++) {
-                                const yy = gy + dy, xx = gx + dx;
-                                if (yy >= 0 && yy < gh && xx >= 0 && xx < gw) dil[yy * gw + xx] = 1;
+
+                function dilate(m, r) {
+                    const out = new Uint8Array(N);
+                    for (let gy = 0; gy < gh; gy++) {
+                        for (let gx = 0; gx < gw; gx++) {
+                            if (!m[gy * gw + gx]) continue;
+                            for (let dy = -r; dy <= r; dy++) {
+                                const yy = gy + dy;
+                                if (yy < 0 || yy >= gh) continue;
+                                for (let dx = -r; dx <= r; dx++) {
+                                    const xx = gx + dx;
+                                    if (xx >= 0 && xx < gw) out[yy * gw + xx] = 1;
+                                }
                             }
                         }
                     }
+                    return out;
                 }
-                // connected groups (8-neighbour) on the dilated grid
-                const seen = new Uint8Array(gw * gh);
-                const groups = [];
-                for (let start = 0; start < gw * gh; start++) {
-                    if (!dil[start] || seen[start]) continue;
-                    const stack = [start];
-                    seen[start] = 1;
-                    const g = { count: 0, x0: gw, y0: gh, x1: -1, y1: -1 };
-                    while (stack.length) {
-                        const c = stack.pop();
-                        const cx = c % gw, cy = (c / gw) | 0;
-                        if (ink[c]) {
-                            g.count++;
-                            if (cx < g.x0) g.x0 = cx;
-                            if (cx > g.x1) g.x1 = cx;
-                            if (cy < g.y0) g.y0 = cy;
-                            if (cy > g.y1) g.y1 = cy;
+                function erode(m, r) {
+                    const out = new Uint8Array(N);
+                    for (let gy = r; gy < gh - r; gy++) {
+                        for (let gx = r; gx < gw - r; gx++) {
+                            let all = 1;
+                            for (let dy = -r; dy <= r && all; dy++) {
+                                for (let dx = -r; dx <= r; dx++) {
+                                    if (!m[(gy + dy) * gw + gx + dx]) { all = 0; break; }
+                                }
+                            }
+                            out[gy * gw + gx] = all;
                         }
-                        for (let dy = -1; dy <= 1; dy++) {
-                            for (let dx = -1; dx <= 1; dx++) {
-                                const yy = cy + dy, xx = cx + dx;
-                                if (yy < 0 || yy >= gh || xx < 0 || xx >= gw) continue;
-                                const n = yy * gw + xx;
-                                if (dil[n] && !seen[n]) { seen[n] = 1; stack.push(n); }
+                    }
+                    return out;
+                }
+                // 8-neighbour connected components. Returns {id: Int32Array (0 = none), n}
+                function label(m) {
+                    const id = new Int32Array(N);
+                    let n = 0;
+                    for (let start = 0; start < N; start++) {
+                        if (!m[start] || id[start]) continue;
+                        n++;
+                        const stack = [start];
+                        id[start] = n;
+                        while (stack.length) {
+                            const c = stack.pop();
+                            const cx = c % gw, cy = (c / gw) | 0;
+                            for (let dy = -1; dy <= 1; dy++) {
+                                for (let dx = -1; dx <= 1; dx++) {
+                                    const yy = cy + dy, xx = cx + dx;
+                                    if (yy < 0 || yy >= gh || xx < 0 || xx >= gw) continue;
+                                    const q = yy * gw + xx;
+                                    if (m[q] && !id[q]) { id[q] = n; stack.push(q); }
+                                }
                             }
                         }
                     }
-                    if (g.count) groups.push(g);
+                    return { id: id, n: n };
                 }
-                if (!groups.length) return null;
-                const biggest = Math.max.apply(null, groups.map((g) => g.count));
-                const minCount = Math.max(4, biggest * 0.01);
+
+                let inkCount = 0;
+                for (let i = 0; i < N; i++) inkCount += ink[i];
+                if (!inkCount) return null;
+
+                // 1) core = ink with thin lines / specks opened away (fallback: all ink)
+                let core = dilate(erode(ink, 1), 1);
+                let coreCount = 0;
+                for (let i = 0; i < N; i++) { core[i] &= ink[i]; coreCount += core[i]; }
+                if (coreCount < 12) core = ink;
+
+                // 2) the ID body = biggest continuous core block (gaps up to ~5 mm bridged)
+                const Lc = label(dilate(core, 3));
+                const coreCnt = new Int32Array(Lc.n + 1);
+                for (let i = 0; i < N; i++) if (core[i]) coreCnt[Lc.id[i]]++;
+                let main = 1;
+                for (let k = 2; k <= Lc.n; k++) if (coreCnt[k] > coreCnt[main]) main = k;
+                if (coreCnt[main] < 4) return null;
+                const mainCore = new Uint8Array(N);
+                for (let i = 0; i < N; i++) if (core[i] && Lc.id[i] === main) mainCore[i] = 1;
+                const foot = dilate(mainCore, 1);
+                const keep = new Uint8Array(N); // ink that belongs to the ID
                 let x0 = gw, y0 = gh, x1 = -1, y1 = -1;
-                groups.forEach((g) => {
-                    if (g.count < minCount) return;
-                    x0 = Math.min(x0, g.x0); y0 = Math.min(y0, g.y0);
-                    x1 = Math.max(x1, g.x1); y1 = Math.max(y1, g.y1);
-                });
+                function take(cx, cy) {
+                    if (cx < x0) x0 = cx; if (cx > x1) x1 = cx;
+                    if (cy < y0) y0 = cy; if (cy > y1) y1 = cy;
+                }
+                for (let i = 0; i < N; i++) {
+                    if (ink[i] && foot[i]) { keep[i] = 1; take(i % gw, (i / gw) | 0); }
+                }
                 if (x1 < 0) return null;
+                const bx0 = x0, by0 = y0, bx1 = x1, by1 = y1;
+
+                // 3) other ink blocks: keep printed blocks (text/photo/logo) that sit close to
+                //    the body; thin streaks, specks and sparse dirt clusters never count.
+                const Li = label(dilate(ink, 1));
+                const comps = {};
+                for (let i = 0; i < N; i++) {
+                    if (!ink[i]) continue;
+                    const k = Li.id[i];
+                    const c = comps[k] || (comps[k] = { n: 0, ax: gw, ay: gh, bx: -1, by: -1, hasMain: false });
+                    const cx = i % gw, cy = (i / gw) | 0;
+                    c.n++;
+                    if (cx < c.ax) c.ax = cx; if (cx > c.bx) c.bx = cx;
+                    if (cy < c.ay) c.ay = cy; if (cy > c.by) c.by = cy;
+                    if (mainCore[i]) c.hasMain = true;
+                }
+                Object.keys(comps).forEach((k) => {
+                    const c = comps[k];
+                    if (c.hasMain) return; // the body itself: already limited to its footprint (keeps attached streaks out)
+                    const cw = c.bx - c.ax + 1, ch = c.by - c.ay + 1;
+                    // a printed block (text, photo, logo): at least 3 cells thick and reasonably filled.
+                    // Streaks (thin) and streak/speck clusters (sparse) fail this.
+                    const block = cw >= 3 && ch >= 3 && c.n >= 6 && c.n / (cw * ch) >= 0.25;
+                    if (!block) return;
+                    const gapX = Math.max(0, bx0 - c.bx, c.ax - bx1), gapY = Math.max(0, by0 - c.by, c.ay - by1);
+                    const near = gapX <= MERGE_CELLS && gapY <= MERGE_CELLS;
+                    if (near) { take(c.ax, c.ay); take(c.bx, c.by); }
+                });
+
                 const pad = Math.round((PAD_MM * W) / REFERENCE_WIDTH_MM);
-                // padded box, but never back into the excluded edge band
                 const left = Math.max(inset, x0 * CELL - pad);
                 const top = Math.max(inset, y0 * CELL - pad);
                 const right = Math.min(W - inset, (x1 + 1) * CELL + pad);
                 const bottom = Math.min(H - inset, (y1 + 1) * CELL + pad);
-                if (right - left < 20 || bottom - top < 20) return null;
+                const minPx = (MIN_MM * W) / REFERENCE_WIDTH_MM;
+                if (right - left < minPx || bottom - top < minPx) return null; // dirt only, not an ID
+                const aspect = (right - left) / (bottom - top);
+                if (aspect > 3.5 || aspect < 1 / 3.5) return null; // long thin streak, not an ID card
                 return { x: left, y: top, w: right - left, h: bottom - top };
             }
 
