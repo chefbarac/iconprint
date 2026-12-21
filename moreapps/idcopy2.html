@@ -1,0 +1,2535 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <!-- Google tag (gtag.js) -->
+
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-SWGDSZH41W"></script>
+        <script>
+            window.dataLayer = window.dataLayer || [];
+            function gtag() {
+                dataLayer.push(arguments);
+            }
+            gtag("js", new Date());
+
+            gtag("config", "G-SWGDSZH41W");
+        </script>
+        <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🪪</text></svg>' />
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>ID Card Scan &amp; Print v2</title>
+        <style>
+            :root {
+                --ink: #101820;
+                --paper: #f6f4ef;
+                --panel: #1c2530;
+                --panel-2: #26313f;
+                --line: #3a4655;
+                --text-lo: #a9b4c0;
+                --text-hi: #f1eee7;
+                --amber: #e3a542;
+                --amber-dim: #b8842f;
+                --teal: #4fa98c;
+                --rust: #d9603f;
+                --radius: 10px;
+                --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+                --sans: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+                --display: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+            }
+
+            * {
+                box-sizing: border-box;
+            }
+            html,
+            body {
+                margin: 0;
+                padding: 0;
+                height: 100%;
+            }
+            body {
+                background: var(--paper);
+                color: var(--ink);
+                font-family: var(--sans);
+                line-height: 1.45;
+                display: flex;
+                flex-direction: column;
+                height: 100vh;
+                overflow: hidden;
+            }
+
+            body > iframe.promo-banner {
+                flex: 0 0 auto;
+                width: 100%;
+                height: 72px;
+                border: none;
+                display: block;
+            }
+
+            header.app-head {
+                flex: 0 0 auto;
+                padding: 16px 28px 14px;
+                border-bottom: 1px solid #dcd7cb;
+                background: var(--paper);
+            }
+            header.app-head h1 {
+                font-family: var(--display);
+                font-weight: 600;
+                font-size: 1.5rem;
+                margin: 0 0 2px;
+                letter-spacing: 0.2px;
+            }
+            header.app-head p {
+                margin: 0;
+                color: #6b675c;
+                font-size: 0.92rem;
+            }
+            header.app-head .badge-dot {
+                display: inline-block;
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: var(--amber);
+                margin-right: 8px;
+            }
+
+            main.layout {
+                display: grid;
+                grid-template-columns: 320px 1fr;
+                gap: 0;
+                flex: 1 1 auto;
+                min-height: 0;
+                overflow: hidden;
+            }
+            @media (max-width: 800px) {
+                main.layout {
+                    grid-template-columns: 1fr;
+                    grid-template-rows: minmax(0, 42%) minmax(0, 1fr);
+                }
+            }
+
+            section.controls {
+                background: var(--panel);
+                color: var(--text-hi);
+                padding: 24px 22px 40px;
+                overflow-y: auto;
+                min-height: 0;
+            }
+            .ctrl-group {
+                background: var(--panel-2);
+                border: 1px solid var(--line);
+                border-radius: var(--radius);
+                padding: 16px;
+                margin-bottom: 16px;
+            }
+            .ctrl-group h2 {
+                font-size: 0.72rem;
+                text-transform: uppercase;
+                letter-spacing: 1.4px;
+                color: var(--text-lo);
+                margin: 0 0 12px;
+                font-weight: 700;
+            }
+
+            .scan-row {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                margin-bottom: 12px;
+            }
+            .scan-row:last-child {
+                margin-bottom: 0;
+            }
+            .scan-row-btns {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                flex-shrink: 0;
+            }
+
+            .thumb {
+                width: 56px;
+                height: 36px;
+                border-radius: 5px;
+                background: #0f1620;
+                border: 1px solid var(--line);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                overflow: hidden;
+                flex-shrink: 0;
+            }
+            .thumb img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                display: block;
+            }
+            .thumb .empty-dash {
+                color: var(--text-lo);
+                font-size: 0.7rem;
+            }
+
+            .scan-meta {
+                flex: 1;
+                min-width: 0;
+            }
+            .scan-meta .label {
+                font-weight: 600;
+                font-size: 0.9rem;
+            }
+            .scan-meta .status {
+                font-family: var(--mono);
+                font-size: 0.72rem;
+                color: var(--text-lo);
+                margin-top: 2px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .scan-meta .status.ok {
+                color: var(--teal);
+            }
+            .scan-meta .status.err {
+                color: var(--rust);
+            }
+            .scan-meta .status.busy {
+                color: var(--amber);
+            }
+
+            button {
+                font-family: var(--sans);
+                cursor: pointer;
+                border: none;
+                border-radius: 7px;
+                font-weight: 600;
+                transition:
+                    transform 0.08s ease,
+                    filter 0.12s ease;
+            }
+            button:active {
+                transform: translateY(1px);
+            }
+            button:disabled {
+                opacity: 0.4;
+                cursor: not-allowed;
+            }
+
+            .btn-scan {
+                background: transparent;
+                border: 1px solid var(--amber);
+                color: var(--amber);
+                padding: 9px 14px;
+                font-size: 0.82rem;
+                white-space: nowrap;
+                width: 100%;
+            }
+            .btn-scan:hover:not(:disabled) {
+                background: rgba(227, 165, 66, 0.12);
+            }
+            .btn-adjust {
+                border-color: var(--line);
+                color: var(--text-lo);
+                padding: 6px 14px;
+                font-size: 0.74rem;
+            }
+            .btn-adjust:hover:not(:disabled) {
+                border-color: var(--text-hi);
+                color: var(--text-hi);
+                background: transparent;
+            }
+
+            .btn-primary {
+                width: 100%;
+                background: var(--amber);
+                color: #1b1304;
+                padding: 13px 16px;
+                font-size: 0.95rem;
+            }
+            .btn-primary:hover:not(:disabled) {
+                filter: brightness(1.08);
+            }
+
+            .field {
+                margin-bottom: 12px;
+            }
+            .field:last-child {
+                margin-bottom: 0;
+            }
+            .field label {
+                display: block;
+                font-size: 0.78rem;
+                color: var(--text-lo);
+                margin-bottom: 6px;
+            }
+            .field select,
+            .field input[type="color"] {
+                width: 100%;
+                background: #0f1620;
+                border: 1px solid var(--line);
+                color: var(--text-hi);
+                padding: 9px 10px;
+                border-radius: 6px;
+                font-family: var(--mono);
+                font-size: 0.85rem;
+            }
+            .field input[type="color"] {
+                height: 40px;
+                padding: 4px;
+                cursor: pointer;
+            }
+            .field .hint {
+                font-size: 0.7rem;
+                color: var(--text-lo);
+                margin-top: 5px;
+            }
+
+            .field input[type="range"] {
+                width: 100%;
+                accent-color: var(--amber);
+                height: 20px;
+                background: transparent;
+                cursor: pointer;
+            }
+
+            .brightness-row {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+            }
+            .brightness-row input[type="range"] {
+                flex: 1;
+            }
+            .brightness-value {
+                font-family: var(--mono);
+                font-size: 0.78rem;
+                color: var(--text-hi);
+                width: 44px;
+                text-align: right;
+                flex-shrink: 0;
+            }
+            .brightness-btn-row {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-top: 10px;
+            }
+            .brightness-btn-row .btn-scan {
+                width: auto;
+                flex: 1 1 auto;
+                min-width: 0;
+                padding: 6px 10px;
+                font-size: 0.72rem;
+            }
+
+            .color-row {
+                display: flex;
+                gap: 8px;
+                align-items: center;
+            }
+            .color-row input[type="color"] {
+                width: 48px;
+                flex-shrink: 0;
+                height: 36px;
+                padding: 3px;
+            }
+            .btn-pick {
+                flex: 1;
+                background: #0f1620;
+                border: 1px solid var(--line);
+                color: var(--text-hi);
+                padding: 8px 10px;
+                font-size: 0.78rem;
+                border-radius: 6px;
+            }
+            .btn-pick:hover:not(:disabled) {
+                border-color: var(--amber);
+                color: var(--amber);
+            }
+            .btn-pick.active {
+                background: rgba(227, 165, 66, 0.15);
+                border-color: var(--amber);
+                color: var(--amber);
+            }
+
+            .log {
+                font-family: var(--mono);
+                font-size: 0.72rem;
+                color: var(--text-lo);
+                max-height: 150px;
+                overflow-y: auto;
+                border-top: 1px solid var(--line);
+                margin-top: 14px;
+                padding-top: 10px;
+            }
+            .log div {
+                margin-bottom: 4px;
+            }
+            .log div.err {
+                color: var(--rust);
+            }
+            .log div.ok {
+                color: var(--teal);
+            }
+
+            section.preview {
+                padding: 28px;
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                overflow: auto;
+                min-height: 0;
+            }
+            .preview-toolbar {
+                width: 100%;
+                max-width: none;
+                flex: 0 0 auto;
+                display: flex;
+                justify-content: space-between;
+                align-items: baseline;
+                margin-bottom: 14px;
+                position: sticky;
+                top: 0;
+                background: var(--paper);
+                z-index: 2;
+                padding: 4px 0;
+            }
+            .preview-toolbar h2 {
+                font-family: var(--display);
+                font-size: 1.05rem;
+                margin: 0;
+            }
+            .canvas-size {
+                display: inline-flex;
+                align-items: baseline;
+                gap: 8px;
+                white-space: nowrap;
+            }
+            .canvas-size .csize-label {
+                font-size: 0.68rem;
+                text-transform: uppercase;
+                letter-spacing: 1.1px;
+                font-weight: 700;
+                color: #8b8678;
+            }
+            .preview-toolbar .dims {
+                font-family: var(--mono);
+                font-size: 0.75rem;
+                color: #77726a;
+            }
+            .preview-zoom {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                white-space: nowrap;
+            }
+            .preview-zoom button {
+                background: #fff;
+                border: 1px solid #dcd7cb;
+                color: var(--ink);
+                padding: 5px 9px;
+                min-width: 30px;
+                font-size: 0.82rem;
+                line-height: 1;
+                border-radius: 6px;
+            }
+            .preview-zoom button:hover:not(:disabled) {
+                border-color: var(--amber-dim);
+                color: var(--amber-dim);
+            }
+            .preview-zoom .zoom-pct {
+                min-width: 60px;
+                font-family: var(--mono);
+                font-size: 0.72rem;
+                color: #6b675c;
+            }
+
+            .page-frame {
+                background: #fff;
+                box-shadow:
+                    0 2px 4px rgba(0, 0, 0, 0.08),
+                    0 14px 34px rgba(20, 16, 8, 0.16);
+                position: relative;
+                overflow: hidden;
+                flex: 0 0 auto;
+                /* size is set in JS to exact paper dimensions (px) */
+            }
+            .page-scale-wrap {
+                transform-origin: top left;
+                /* no visual scale - preview is 1:1 with print size */
+            }
+
+            #printPage {
+                display: flex;
+                flex-direction: column;
+                gap: 18px;
+                align-items: flex-start;
+            }
+
+            .print-page {
+                position: relative;
+                background: #ffffff;
+                overflow: hidden;
+                box-shadow: 0 4px 24px rgba(0, 0, 0, 0.18);
+                flex: 0 0 auto;
+            }
+
+            .page-img {
+                position: absolute;
+                display: block;
+                cursor: move;
+                user-select: none;
+                height: auto;
+                max-width: none;
+                /* box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);  */
+            }
+            .page-img.dragging {
+                cursor: move;
+            }
+            .page-img.picking {
+                cursor: crosshair !important;
+            }
+
+            .empty-preview-note {
+                color: #8b8678;
+                font-size: 0.85rem;
+                max-width: 340px;
+                text-align: center;
+                margin-top: 40px;
+            }
+
+            /* Crop modal */
+            .modal-backdrop {
+                position: fixed;
+                inset: 0;
+                background: rgba(10, 13, 18, 0.72);
+                display: none;
+                align-items: center;
+                justify-content: center;
+                z-index: 100;
+                padding: 20px;
+            }
+            .modal-backdrop.open {
+                display: flex;
+            }
+
+            .crop-panel {
+                background: var(--panel);
+                color: var(--text-hi);
+                border: 1px solid var(--line);
+                border-radius: var(--radius);
+                padding: 22px;
+                width: 100%;
+                max-width: 720px;
+                max-height: 94vh;
+                overflow-y: auto;
+            }
+            .crop-panel h3 {
+                font-family: var(--display);
+                margin: 0 0 4px;
+                font-size: 1.1rem;
+            }
+            .crop-panel .editor-sub {
+                color: var(--text-lo);
+                font-size: 0.8rem;
+                margin: 0 0 16px;
+            }
+
+            .crop-toolbar {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                margin-bottom: 10px;
+            }
+            .crop-rotate-row {
+                display: flex;
+                gap: 8px;
+            }
+            .btn-rotate {
+                background: #0f1620;
+                border: 1px solid var(--line);
+                color: var(--text-hi);
+                padding: 7px 12px;
+                font-size: 0.78rem;
+                border-radius: 6px;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                width: auto;
+            }
+            .btn-rotate:hover:not(:disabled) {
+                border-color: var(--amber);
+                color: var(--amber);
+            }
+            .btn-rotate svg {
+                width: 14px;
+                height: 14px;
+                display: block;
+            }
+
+            .crop-viewport-wrap {
+                display: flex;
+                justify-content: center;
+                margin-bottom: 18px;
+                background: #0f1620;
+                border-radius: 6px;
+                border: 1px solid var(--line);
+                padding: 12px;
+                overflow: auto;
+                max-height: 55vh;
+            }
+            .crop-stage {
+                position: relative;
+                display: inline-block;
+                line-height: 0;
+                user-select: none;
+            }
+            .crop-stage img {
+                display: block;
+                max-width: 100%;
+                max-height: 50vh;
+                pointer-events: none;
+            }
+            .crop-box {
+                position: absolute;
+                border: 2px solid var(--amber);
+                box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+                cursor: move;
+                box-sizing: border-box;
+            }
+            .crop-handle {
+                position: absolute;
+                width: 12px;
+                height: 12px;
+                background: var(--amber);
+                border: 1px solid #1b1304;
+                border-radius: 2px;
+                z-index: 2;
+            }
+            .crop-handle.nw {
+                top: -6px;
+                left: -6px;
+                cursor: nw-resize;
+            }
+            .crop-handle.ne {
+                top: -6px;
+                right: -6px;
+                cursor: ne-resize;
+            }
+            .crop-handle.sw {
+                bottom: -6px;
+                left: -6px;
+                cursor: sw-resize;
+            }
+            .crop-handle.se {
+                bottom: -6px;
+                right: -6px;
+                cursor: se-resize;
+            }
+            .crop-handle.n {
+                top: -6px;
+                left: 50%;
+                margin-left: -6px;
+                cursor: n-resize;
+            }
+            .crop-handle.s {
+                bottom: -6px;
+                left: 50%;
+                margin-left: -6px;
+                cursor: s-resize;
+            }
+            .crop-handle.w {
+                left: -6px;
+                top: 50%;
+                margin-top: -6px;
+                cursor: w-resize;
+            }
+            .crop-handle.e {
+                right: -6px;
+                top: 50%;
+                margin-top: -6px;
+                cursor: e-resize;
+            }
+
+            .crop-actions {
+                display: flex;
+                justify-content: flex-end;
+                gap: 10px;
+                margin-top: 18px;
+                border-top: 1px solid var(--line);
+                padding-top: 16px;
+            }
+            .btn-secondary {
+                background: transparent;
+                border: 1px solid var(--line);
+                color: var(--text-hi);
+                padding: 10px 16px;
+                font-size: 0.85rem;
+            }
+            .btn-secondary:hover {
+                border-color: var(--text-hi);
+            }
+
+            .crop-info {
+                font-family: var(--mono);
+                font-size: 0.72rem;
+                color: var(--text-lo);
+                margin-bottom: 10px;
+            }
+
+            .agent-only {
+                display: none !important;
+            }
+            .agent-only.visible {
+                display: block !important;
+            }
+            .scan-row.agent-only.visible {
+                display: flex !important;
+            }
+            .agent-badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                font-family: var(--mono);
+                font-size: 0.72rem;
+                padding: 4px 8px;
+                border-radius: 5px;
+                background: rgba(79, 169, 140, 0.15);
+                color: var(--teal);
+                border: 1px solid rgba(79, 169, 140, 0.35);
+                margin-bottom: 12px;
+            }
+            .agent-badge.offline {
+                background: rgba(169, 180, 192, 0.12);
+                color: var(--text-lo);
+                border-color: var(--line);
+            }
+            .agent-badge .dot {
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                background: var(--teal);
+            }
+            .agent-badge.offline .dot {
+                background: #6b7280;
+            }
+
+            .print-modal-backdrop {
+                position: fixed;
+                inset: 0;
+                background: rgba(10, 13, 18, 0.72);
+                display: none;
+                align-items: center;
+                justify-content: center;
+                z-index: 120;
+                padding: 20px;
+            }
+            .print-modal-backdrop.open {
+                display: flex;
+            }
+            .print-modal {
+                background: var(--panel);
+                color: var(--text-hi);
+                border: 1px solid var(--line);
+                border-radius: var(--radius);
+                padding: 22px;
+                width: 100%;
+                max-width: 420px;
+                max-height: 94vh;
+                overflow-y: auto;
+            }
+            .print-modal h3 {
+                font-family: var(--display);
+                margin: 0 0 14px;
+                font-size: 1.1rem;
+            }
+            .print-modal .field-row {
+                margin-bottom: 12px;
+            }
+            .print-modal .field-row label {
+                display: block;
+                font-size: 0.78rem;
+                color: var(--text-lo);
+                margin-bottom: 6px;
+            }
+            .print-modal .field-row select,
+            .print-modal .field-row input[type="number"],
+            .print-modal .field-row input[type="text"] {
+                width: 100%;
+                background: #0f1620;
+                border: 1px solid var(--line);
+                color: var(--text-hi);
+                padding: 9px 10px;
+                border-radius: 6px;
+                font-family: var(--mono);
+                font-size: 0.85rem;
+            }
+            .print-modal .radio-row {
+                display: flex;
+                gap: 14px;
+                font-size: 0.85rem;
+                flex-wrap: wrap;
+            }
+            .print-modal .radio-row label {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                color: var(--text-hi);
+                cursor: pointer;
+                margin: 0;
+            }
+            .print-status {
+                font-family: var(--mono);
+                font-size: 0.75rem;
+                min-height: 1.2em;
+                margin-top: 8px;
+                color: var(--text-lo);
+            }
+            .print-status.ok {
+                color: var(--teal);
+            }
+            .print-status.error {
+                color: var(--rust);
+            }
+            .print-actions {
+                display: flex;
+                justify-content: flex-end;
+                gap: 10px;
+                margin-top: 16px;
+                border-top: 1px solid var(--line);
+                padding-top: 14px;
+            }
+
+            @media print {
+                @page {
+                    margin: 0;
+                    size: auto;
+                }
+                body * {
+                    visibility: hidden !important;
+                }
+                .page-scale-wrap {
+                    transform: none !important;
+                }
+                #printPage,
+                #printPage * {
+                    visibility: visible !important;
+                }
+                .page-frame {
+                    position: static;
+                    overflow: visible;
+                }
+                #printPage {
+                    position: static;
+                    box-shadow: none;
+                    gap: 0;
+                }
+                .print-page {
+                    box-shadow: none;
+                    page-break-after: always;
+                    break-after: page;
+                }
+                .print-page:last-child {
+                    page-break-after: auto;
+                    break-after: auto;
+                }
+                .page-img {
+                    box-shadow: none;
+                    outline: none;
+                    cursor: default;
+                }
+            }
+
+            .agent-toggle-wrap {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                user-select: none;
+            }
+            .agent-toggle-wrap label.agent-toggle-label {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                cursor: pointer;
+                font-size: 12px;
+                font-weight: 600;
+                color: inherit;
+                margin: 0;
+            }
+            .agent-toggle {
+                position: relative;
+                width: 36px;
+                height: 20px;
+                flex-shrink: 0;
+            }
+            .agent-toggle input {
+                opacity: 0;
+                width: 0;
+                height: 0;
+                position: absolute;
+            }
+            .agent-toggle .slider {
+                position: absolute;
+                inset: 0;
+                background: #94a3b8;
+                border-radius: 999px;
+                transition: background 0.2s;
+                cursor: pointer;
+            }
+            .agent-toggle .slider::before {
+                content: "";
+                position: absolute;
+                width: 16px;
+                height: 16px;
+                left: 2px;
+                top: 2px;
+                background: #fff;
+                border-radius: 50%;
+                transition: transform 0.2s;
+                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+            }
+            .agent-toggle input:checked + .slider {
+                background: #22c55e;
+            }
+            .agent-toggle input:checked + .slider::before {
+                transform: translateX(16px);
+            }
+            .agent-toggle input:focus-visible + .slider {
+                outline: 2px solid #2563eb;
+                outline-offset: 2px;
+            }
+        </style>
+    </head>
+    <body>
+        <iframe class="promo-banner" src="https://chefbarac.github.io/promo-banner/?app=idcopy2" width="100%" height="72" loading="lazy"></iframe>
+        <header class="app-head">
+            <div>
+                <h1><span class="badge-dot"></span>ID Card Scan &amp; Print v2</h1>
+                <p>Scan multiple IDs in one go (fronts then backs), auto-sliced per page. Agent scan + print.</p>
+            </div>
+        </header>
+
+        <main class="layout">
+            <section class="controls">
+                <div class="ctrl-group">
+                    <h2>Scanner</h2>
+
+                    <span class="agent-toggle-wrap">
+                        <label class="agent-toggle-label" title="Connect to local print agent">
+                            <span class="agent-toggle">
+                                <input type="checkbox" id="agentToggle" checked />
+                                <span class="slider"></span>
+                            </span>
+                            Agent
+                        </label>
+                        <div class="agent-badge offline" id="agentBadge"><span class="dot"></span><span id="agentBadgeText">Agent offline</span></div>
+                    </span>
+
+                    <div class="field agent-only" id="scannerSelectField">
+                        <label for="scannerSelect">Scanner</label>
+                        <select id="scannerSelect">
+                            <option value="">—</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="imageType">Image type</label>
+                        <select id="imageType">
+                            <option value="grayscale">Grayscale</option>
+                            <option value="color">Color</option>
+                        </select>
+                        <div class="hint">Applies to the next scan.</div>
+                    </div>
+
+                    <div class="field">
+                        <label for="pageCount">Number of IDs (pages)</label>
+                        <select id="pageCount">
+                            <option value="1">1 ID (1 page, 1/3 flatbed)</option>
+                            <option value="2">2 IDs (2 pages, A4 auto-slice)</option>
+                            <option value="3" selected>3 IDs (3 pages, A4 auto-slice)</option>
+                        </select>
+                        <div class="hint">1 page: scans 1/3 flatbed. 2–3 pages: scans whole A4 and auto-slices into top/middle/bottom.</div>
+                    </div>
+
+                    <div class="scan-row agent-only" id="scanFrontsRow">
+                        <div class="scan-meta">
+                            <div class="label">Fronts (all IDs)</div>
+                            <div class="status" id="statusFronts">Not scanned</div>
+                        </div>
+                        <div class="scan-row-btns">
+                            <button class="btn-scan" id="btnScanFronts">Scan Fronts</button>
+                        </div>
+                    </div>
+
+                    <div class="scan-row agent-only" id="scanBacksRow">
+                        <div class="scan-meta">
+                            <div class="label">Backs (all IDs)</div>
+                            <div class="status" id="statusBacks">Not scanned</div>
+                        </div>
+                        <div class="scan-row-btns">
+                            <button class="btn-scan" id="btnScanBacks">Scan Backs</button>
+                        </div>
+                    </div>
+
+                    <div id="slotList" style="margin-top:10px;"></div>
+
+                    <p class="field hint" id="agentOfflineHint" style="margin-top: 10px">
+                        Start the local Icon Print agent (<code style="font-family: var(--mono)">scan.py</code>) to enable scanning and direct printing.
+                    </p>
+                    <div class="log" id="logBox"></div>
+                </div>
+
+                <div class="ctrl-group">
+                    <h2>Brightness</h2>
+                    <div class="field">
+                        <label for="brightnessSlider">Page brightness</label>
+                        <div class="brightness-row">
+                            <input type="range" id="brightnessSlider" min="50" max="180" step="1" value="100" />
+                            <span class="brightness-value" id="brightnessValue">100%</span>
+                        </div>
+                        <div class="hint">
+                            Applies to the whole printable page (both images and background together) — not each scan individually. Hold <b>Compare</b> to briefly see the before (original) vs after
+                            brightness.
+                        </div>
+                    </div>
+                    <div class="brightness-btn-row">
+                        <button type="button" class="btn-scan btn-adjust" id="btnAutoBrightness">Auto Brightness</button>
+                        <button type="button" class="btn-scan btn-adjust" id="btnResetBrightness">Reset</button>
+                        <button type="button" class="btn-scan btn-adjust" id="btnCompareBrightness" title="Hold to preview original (unadjusted) brightness">Compare</button>
+                    </div>
+                </div>
+
+                <div class="ctrl-group">
+                    <h2>Print Setup</h2>
+                    <div class="field">
+                        <label for="paperSize">Paper size</label>
+                        <select id="paperSize">
+                            <option value="short">Short — 8.5 × 11 in (Letter)</option>
+                            <option value="long">Long — 8.5 × 13 in</option>
+                            <option value="a4">A4 — 210 × 297 mm</option>
+                        </select>
+                    </div>
+                    <div class="field hint">Image size is fixed to Short/Letter width. On A4 the image overflows slightly (narrower page).</div>
+
+                    <div class="field" style="margin-top: 14px">
+                        <label>Paper background color</label>
+                        <div class="color-row">
+                            <input type="color" id="bgColor" value="#ffffff" title="Paper background" />
+                            <button type="button" class="btn-pick" id="btnPickColor">Pick from image</button>
+                        </div>
+                        <div class="field hint">Sample a color from the scan so the paper matches the image background.</div>
+                    </div>
+                </div>
+
+                <button class="btn-primary" id="btnPrint">Print Layout</button>
+                <div class="field hint" style="margin-top: 10px" id="printHintBrowser">
+                    Agent offline — uses the browser print dialog. Set <strong>Scale</strong> to <strong>100%</strong> (not “Fit to page”).
+                </div>
+                <div class="field hint agent-only" style="margin-top: 10px" id="printHintAgent">Agent online — opens direct print (Actual Size, no browser dialog).</div>
+            </section>
+
+            <section class="preview">
+                <div class="preview-toolbar">
+                    <h2>Print Layout (all pages)</h2>
+                    <div class="canvas-size">
+                        <span class="csize-label">Canvas size</span>
+                        <span class="dims" id="pageDims">—</span>
+                    </div>
+                    <div class="preview-zoom">
+                        <button type="button" id="zoomOut" title="Zoom out">−</button>
+                        <button type="button" class="zoom-pct" id="zoomPct" title="Current zoom · click to reset to 100% (actual size)">100%</button>
+                        <button type="button" id="zoomIn" title="Zoom in">+</button>
+                        <button type="button" id="zoomFit" title="Fit page to window">Fit</button>
+                    </div>
+                </div>
+
+                <div class="page-frame" id="pageFrame">
+                    <div class="page-scale-wrap" id="pageScaleWrap">
+                        <div id="printPage"></div>
+                    </div>
+                </div>
+
+                <p class="empty-preview-note" id="emptyNote">Scan fronts and backs to see the printable pages here.</p>
+            </section>
+        </main>
+
+        <div class="print-modal-backdrop" id="printBackdrop">
+            <div class="print-modal">
+                <h3>Print</h3>
+                <div class="field-row">
+                    <label for="printPrinter">Printer</label>
+                    <select id="printPrinter"></select>
+                </div>
+                <div class="field-row">
+                    <label for="printFilter">Show only (name contains)</label>
+                    <input type="text" id="printFilter" placeholder="L5290, L3210" />
+                </div>
+                <div class="field-row">
+                    <label for="printPaper">Paper</label>
+                    <select id="printPaper">
+                        <option value="short">Short / Letter — 8.5 × 11"</option>
+                        <option value="long">Long — 8.5 × 13"</option>
+                        <option value="a4">A4 — 8.27 × 11.69"</option>
+                    </select>
+                </div>
+                <div class="field-row">
+                    <label for="printMedia">Paper type</label>
+                    <select id="printMedia">
+                        <option value="plain" selected>Plain Paper</option>
+                        <option value="photo">Epson Photo Quality Inkjet Paper</option>
+                        <option value="glossy">Photo Paper Glossy</option>
+                        <option value="matte">Matte Photo Paper</option>
+                    </select>
+                </div>
+
+                <div class="field-row agent-only">
+                    <label for="printQuality">Quality</label>
+                    <select id="printQuality">
+                        <option value="standard" selected>Standard</option>
+                        <option value="high">High</option>
+                    </select>
+                </div>
+                <div class="field-row">
+                    <label>Orientation</label>
+                    <div class="radio-row">
+                        <label><input type="radio" name="printOrient" value="portrait" checked /> Portrait</label>
+                        <label><input type="radio" name="printOrient" value="landscape" /> Landscape</label>
+                    </div>
+                </div>
+                <div class="field-row">
+                    <label>Color</label>
+                    <div class="radio-row">
+                        <label><input type="radio" name="printColor" value="color" /> Color</label>
+                        <label><input type="radio" name="printColor" value="grayscale" checked /> Grayscale</label>
+                    </div>
+                </div>
+                <div class="field-row">
+                    <label for="printCopies">Copies</label>
+                    <input type="number" id="printCopies" min="1" max="99" value="1" />
+                </div>
+                <div class="field-row">
+                    <label style="display: flex; align-items: center; gap: 8px; color: var(--text-hi); cursor: pointer"> <input type="checkbox" id="printCollate" /> Collate (agent v2 ignores this and prints non-collated: P1×N, P2×N, P3×N) </label>
+                </div>
+                <div class="field-row">
+                    <label for="printScaling">Scaling</label>
+                    <select id="printScaling">
+                        <option value="actual" selected>Actual Size</option>
+                        <option value="fit">Fit to Page</option>
+                    </select>
+                </div>
+                <div class="field-row">
+                    <label for="printMargins">Margins</label>
+                    <select id="printMargins">
+                        <option value="none" selected>None</option>
+                        <option value="default">Default</option>
+                    </select>
+                </div>
+                <div class="print-status" id="printStatus"></div>
+                <div class="print-actions">
+                    <button type="button" class="btn-secondary" id="printCancelBtn">Close</button>
+                    <button type="button" class="btn-primary" id="printSubmitBtn" style="width: auto">Print</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Word-style crop modal -->
+        <div class="modal-backdrop" id="cropBackdrop">
+            <div class="crop-panel">
+                <h3 id="cropTitle">Crop Front</h3>
+                <p class="editor-sub">Drag the box or its handles to crop. Rotate in 90° steps if needed. Original pixel resolution is preserved (no resize).</p>
+
+                <div class="crop-toolbar">
+                    <div class="crop-info" id="cropInfo" style="margin-bottom: 0">—</div>
+                    <div class="crop-rotate-row">
+                        <button type="button" class="btn-rotate" id="cropRotateLeft" title="Rotate left 90°">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M9 14 4 9l5-5" />
+                                <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11" />
+                            </svg>
+                            Rotate Left
+                        </button>
+                        <button type="button" class="btn-rotate" id="cropRotateRight" title="Rotate right 90°">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M15 14 20 9l-5-5" />
+                                <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13" />
+                            </svg>
+                            Rotate Right
+                        </button>
+                    </div>
+                </div>
+
+                <div class="crop-viewport-wrap">
+                    <div class="crop-stage" id="cropStage">
+                        <img id="cropImg" alt="Scan to crop" />
+                        <div class="crop-box" id="cropBox">
+                            <div class="crop-handle nw" data-handle="nw"></div>
+                            <div class="crop-handle n" data-handle="n"></div>
+                            <div class="crop-handle ne" data-handle="ne"></div>
+                            <div class="crop-handle e" data-handle="e"></div>
+                            <div class="crop-handle se" data-handle="se"></div>
+                            <div class="crop-handle s" data-handle="s"></div>
+                            <div class="crop-handle sw" data-handle="sw"></div>
+                            <div class="crop-handle w" data-handle="w"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="crop-actions">
+                    <button type="button" class="btn-secondary" id="cropReset">Reset</button>
+                    <button type="button" class="btn-secondary" id="cropCancel">Cancel</button>
+                    <button type="button" class="btn-primary" id="cropApply" style="width: auto">Apply Crop</button>
+                </div>
+            </div>
+        </div>
+
+        <script src="../js/icon-print-agent.js"></script>
+        <script>
+            const AGENT_PREF_KEY = "iconprint_agent_enabled_idcopy2";
+            function getAgentEnabledPref() {
+                try {
+                    const v = localStorage.getItem(AGENT_PREF_KEY);
+                    if (v === null || v === undefined) return true;
+                    return v === "1" || v === "true";
+                } catch (e) {
+                    return true;
+                }
+            }
+            function setAgentEnabledPref(on) {
+                try { localStorage.setItem(AGENT_PREF_KEY, on ? "1" : "0"); } catch (e) {}
+            }
+            let agentConnectionEnabled = getAgentEnabledPref();
+
+            let agentOnline = false;
+            let agentDevices = { scanners: [], printers: [] };
+            let selectedScannerId = null;
+            let healthTimer = null;
+
+            let cachedScanOptions = null;
+            let cachedScanOptionsKey = null;
+
+            const REFERENCE_WIDTH_MM = 215.9;
+            const PAPER_SIZES_MM = {
+                short: { w: 215.9, h: 279.4, label: "Short / Letter", pageKeyword: "letter" },
+                a4: { w: 210, h: 297, label: "A4", pageKeyword: "a4" },
+                long: { w: 215.9, h: 330.2, label: "Long / Folio", pageKeyword: "legal" },
+            };
+            const PX_PER_MM = 96 / 25.4;
+
+            const state = {
+                pageCount: 3,
+                slots: [
+                    { front: null, back: null },
+                    { front: null, back: null },
+                    { front: null, back: null },
+                ],
+                paperBg: "#ffffff",
+                pickingColor: false,
+                brightness: 100,
+            };
+
+            function activeSlots() {
+                return state.slots.slice(0, state.pageCount);
+            }
+
+            function slotHasAny(i) {
+                const s = state.slots[i];
+                return !!(s && (s.front || s.back));
+            }
+
+            function anyScanned() {
+                return state.slots.some(s => s.front || s.back);
+            }
+
+            function getScanOptions() {
+                const imageType = document.getElementById("imageType").value;
+                const size = state.pageCount === 1 ? "id" : "a4";
+                const key = imageType + "|" + (selectedScannerId || "") + "|" + size;
+                if (cachedScanOptions && cachedScanOptionsKey === key) {
+                    return cachedScanOptions;
+                }
+                cachedScanOptions = {
+                    resolution: 300,
+                    size: size,
+                    image_type: imageType,
+                };
+                if (selectedScannerId) cachedScanOptions.scanner_id = selectedScannerId;
+                cachedScanOptionsKey = key;
+                return cachedScanOptions;
+            }
+
+            function getPrinterFilterPatterns() {
+                const raw = (localStorage.getItem("iconprint_printer_filter") || "").trim();
+                if (!raw) return [];
+                return raw.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+            }
+
+            function filterPrinters(printers) {
+                const patterns = getPrinterFilterPatterns();
+                if (!patterns.length) return printers || [];
+                return (printers || []).filter((p) => {
+                    const name = (p.name || p.id || "").toLowerCase();
+                    return patterns.some((pat) => name.includes(pat));
+                });
+            }
+
+            function fillSelect(sel, items, selectedId) {
+                if (!sel) return;
+                const prev = selectedId || sel.value;
+                sel.innerHTML = "";
+                if (!items.length) {
+                    const o = document.createElement("option");
+                    o.value = "";
+                    o.textContent = "None found";
+                    sel.appendChild(o);
+                    return;
+                }
+                items.forEach((d) => {
+                    const o = document.createElement("option");
+                    o.value = d.id;
+                    o.textContent = d.name;
+                    if (d.id === prev) o.selected = true;
+                    sel.appendChild(o);
+                });
+                if (!sel.value && items[0]) sel.value = items[0].id;
+            }
+
+            function setAgentUI(online) {
+                agentOnline = online;
+                const badge = document.getElementById("agentBadge");
+                const badgeText = document.getElementById("agentBadgeText");
+                if (badge) {
+                    badge.classList.toggle("offline", !online);
+                    if (badgeText) {
+                        badgeText.textContent = online ? "Agent online" : (typeof agentConnectionEnabled !== "undefined" && !agentConnectionEnabled ? "Agent off" : "Agent offline");
+                    }
+                }
+                document.querySelectorAll(".agent-only").forEach((el) => {
+                    el.classList.toggle("visible", online);
+                });
+                const offlineHint = document.getElementById("agentOfflineHint");
+                if (offlineHint) offlineHint.style.display = online ? "none" : "block";
+                const hintB = document.getElementById("printHintBrowser");
+                const hintA = document.getElementById("printHintAgent");
+                if (hintB) hintB.style.display = online ? "none" : "block";
+                if (hintA) hintA.style.display = online ? "block" : "none";
+            }
+
+            async function refreshDevices() {
+                try {
+                    const res = await agentFetch("/devices", { cache: "no-store" });
+                    if (!res.ok) throw new Error("devices " + res.status);
+                    const data = await res.json();
+                    agentDevices.scanners = Array.isArray(data.scanners) ? data.scanners : [];
+                    agentDevices.printers = Array.isArray(data.printers) ? data.printers : [];
+                } catch (e) {
+                    agentDevices = { scanners: [], printers: [] };
+                }
+                const sc = document.getElementById("scannerSelect");
+                fillSelect(sc, agentDevices.scanners, selectedScannerId);
+                selectedScannerId = sc && sc.value ? sc.value : null;
+                if (!cachedScanOptionsKey || (cachedScanOptionsKey && !cachedScanOptionsKey.endsWith("|" + (selectedScannerId || "")))) {
+                    // keep cache logic simple
+                }
+                cachedScanOptions = null;
+                cachedScanOptionsKey = null;
+            }
+
+            async function checkAgentHealth() {
+                if (typeof agentConnectionEnabled !== "undefined" && !agentConnectionEnabled) {
+                    setAgentUI(false);
+                    return;
+                }
+                try {
+                    const res = await agentFetch("/health", { cache: "no-store", signal: AbortSignal.timeout(2500) });
+                    if (!res.ok) throw new Error("health " + res.status);
+                    const data = await res.json();
+                    const wasOffline = !agentOnline;
+                    setAgentUI(true);
+                    if (wasOffline) {
+                        log("Local agent connected.", "ok");
+                        await refreshDevices();
+                    }
+                } catch (e) {
+                    if (agentOnline) log("Local agent disconnected.", "err");
+                    setAgentUI(false);
+                }
+            }
+
+            function refreshDevicesScannersOnly() {
+                agentFetch("/devices", { cache: "no-store" })
+                    .then((res) => { if (!res.ok) throw new Error("devices " + res.status); return res.json(); })
+                    .then((data) => {
+                        agentDevices.scanners = Array.isArray(data.scanners) ? data.scanners : [];
+                        const sc = document.getElementById("scannerSelect");
+                        fillSelect(sc, agentDevices.scanners, selectedScannerId);
+                        selectedScannerId = sc && sc.value ? sc.value : null;
+                        cachedScanOptions = null; cachedScanOptionsKey = null;
+                    })
+                    .catch(() => {});
+            }
+
+            function refreshDevicesPrintersOnly() {
+                agentFetch("/devices", { cache: "no-store" })
+                    .then((res) => { if (!res.ok) throw new Error("devices " + res.status); return res.json(); })
+                    .then((data) => {
+                        agentDevices.printers = Array.isArray(data.printers) ? data.printers : [];
+                        fillSelect(document.getElementById("printPrinter"), filterPrinters(agentDevices.printers), null);
+                    })
+                    .catch(() => {});
+            }
+
+            function startAgentPolling() {
+                checkAgentHealth();
+                if (healthTimer) clearInterval(healthTimer);
+                healthTimer = setInterval(checkAgentHealth, 5000);
+            }
+
+            let audioCtx;
+            async function playPing() {
+                try {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (!Ctx) return;
+                    if (!audioCtx) audioCtx = new Ctx();
+                    if (audioCtx.state === "suspended") await audioCtx.resume();
+                    const notes = [
+                        { f: 880.0, t: 0.0, d: 0.18 },
+                        { f: 1174.66, t: 0.2, d: 0.32 },
+                    ];
+                    let start = audioCtx.currentTime;
+                    notes.forEach((n) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = "sine";
+                        osc.frequency.setValueAtTime(n.f, start + n.t);
+                        gain.gain.setValueAtTime(0.0001, start + n.t);
+                        gain.gain.exponentialRampToValueAtTime(0.22, start + n.t + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, start + n.t + n.d);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(start + n.t);
+                        osc.stop(start + n.t + n.d + 0.02);
+                    });
+                } catch (e) { /* ignore */ }
+            }
+
+            function log(message, kind) {
+                const box = document.getElementById("logBox");
+                const line = document.createElement("div");
+                line.className = "log-line " + (kind || "");
+                const t = new Date().toLocaleTimeString();
+                line.innerHTML = `<span class="ts">[${t}]</span>${message}`;
+                box.appendChild(line);
+                box.scrollTop = box.scrollHeight;
+            }
+
+            function setStatusBatch(side, text, kind) {
+                const el = document.getElementById(side === "front" ? "statusFronts" : "statusBacks");
+                el.textContent = text;
+                el.className = "status " + (kind || "");
+            }
+
+            function setButtonsBusy(busy) {
+                ["btnScanFronts", "btnScanBacks", "btnPrint"].forEach((id) => {
+                    const el = document.getElementById(id);
+                    if (el) el.disabled = busy;
+                });
+                document.querySelectorAll(".slot-crop-btn").forEach((b) => { b.disabled = busy || b.dataset.disabled === "1"; });
+            }
+
+            async function scanDocument() {
+                const controller = new AbortController();
+                const timeout = setTimeout(() => controller.abort(), 120000);
+                try {
+                    const options = getScanOptions();
+                    const response = await agentFetch("/scan", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(options),
+                        signal: controller.signal,
+                    });
+                    if (!response.ok) {
+                        const text = await response.text();
+                        throw new Error(text || `Scan failed (${response.status})`);
+                    }
+                    return await response.blob();
+                } finally {
+                    clearTimeout(timeout);
+                }
+            }
+
+            function loadImageFromBlob(blob) {
+                return new Promise((resolve, reject) => {
+                    const url = URL.createObjectURL(blob);
+                    const img = new Image();
+                    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+                    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Could not decode scanned image.")); };
+                    img.src = url;
+                });
+            }
+
+            function toCanvas(img) {
+                const c = document.createElement("canvas");
+                c.width = img.naturalWidth;
+                c.height = img.naturalHeight;
+                const ctx = c.getContext("2d");
+                ctx.drawImage(img, 0, 0);
+                return c;
+            }
+
+            function rotateCanvas90(srcCanvas, degrees) {
+                const normalized = ((degrees % 360) + 360) % 360;
+                if (normalized === 0) {
+                    const same = document.createElement("canvas");
+                    same.width = srcCanvas.width;
+                    same.height = srcCanvas.height;
+                    same.getContext("2d").drawImage(srcCanvas, 0, 0);
+                    return same;
+                }
+                const rad = (normalized * Math.PI) / 180;
+                const swap = normalized === 90 || normalized === 270;
+                const w = srcCanvas.width;
+                const h = srcCanvas.height;
+                const outW = swap ? h : w;
+                const outH = swap ? w : h;
+                const out = document.createElement("canvas");
+                out.width = outW;
+                out.height = outH;
+                const ctx = out.getContext("2d");
+                ctx.translate(outW / 2, outH / 2);
+                ctx.rotate(rad);
+                ctx.drawImage(srcCanvas, -w / 2, -h / 2);
+                return out;
+            }
+
+            function sliceCanvasIntoHorizontalBands(srcCanvas, count) {
+                const w = srcCanvas.width;
+                const totalH = srcCanvas.height;
+                const bandH = Math.floor(totalH / count);
+                const bands = [];
+                for (let i = 0; i < count; i++) {
+                    const y = i * bandH;
+                    const h = (i === count - 1) ? (totalH - y) : bandH;
+                    const c = document.createElement("canvas");
+                    c.width = w;
+                    c.height = h;
+                    c.getContext("2d").drawImage(srcCanvas, 0, y, w, h, 0, 0, w, h);
+                    bands.push(c);
+                }
+                return bands;
+            }
+
+            function autoWhiteBackground(srcCanvas) {
+                const w = srcCanvas.width;
+                const h = srcCanvas.height;
+                const ctx = srcCanvas.getContext("2d");
+                const imageData = ctx.getImageData(0, 0, w, h);
+                const data = imageData.data;
+                const ring = Math.max(3, Math.round(Math.min(w, h) * 0.025));
+                let rSum = 0, gSum = 0, bSum = 0, n = 0;
+                function sample(x, y) {
+                    const i = (y * w + x) * 4;
+                    rSum += data[i]; gSum += data[i + 1]; bSum += data[i + 2]; n++;
+                }
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        if (x < ring || x >= w - ring || y < ring || y >= h - ring) sample(x, y);
+                    }
+                }
+                const bgR = rSum / n, bgG = gSum / n, bgB = bSum / n;
+                const THRESH = 48;
+                const SOFT = 28;
+                for (let i = 0; i < data.length; i += 4) {
+                    const dr = data[i] - bgR;
+                    const dg = data[i + 1] - bgG;
+                    const db = data[i + 2] - bgB;
+                    const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+                    if (dist < THRESH + SOFT) {
+                        const t = dist < THRESH - SOFT ? 1 : 1 - (dist - (THRESH - SOFT)) / (SOFT * 2);
+                        data[i] = Math.round(data[i] + (255 - data[i]) * t);
+                        data[i + 1] = Math.round(data[i + 1] + (255 - data[i + 1]) * t);
+                        data[i + 2] = Math.round(data[i + 2] + (255 - data[i + 2]) * t);
+                    }
+                }
+                ctx.putImageData(imageData, 0, 0);
+                return srcCanvas;
+            }
+
+            function makeSlotSideData(canvas, side) {
+                const paper = currentPaper();
+                const defaultY = side === "front" ? 8 : paper.h * 0.5 + 4;
+                return {
+                    originalCanvas: canvas,
+                    canvas: canvas,
+                    widthPx: canvas.width,
+                    heightPx: canvas.height,
+                    offsetXmm: 0,
+                    offsetYmm: defaultY,
+                    lastCrop: null,
+                };
+            }
+
+            function updateSlotListUI() {
+                const wrap = document.getElementById('slotList');
+                wrap.innerHTML = '';
+                for (let i = 0; i < state.pageCount; i++) {
+                    const slot = state.slots[i];
+                    const row = document.createElement('div');
+                    row.className = 'scan-row';
+                    row.style.marginBottom = '10px';
+                    row.style.alignItems = 'flex-start';
+
+                    const makeThumb = (side) => {
+                        const d = slot[side];
+                        const t = document.createElement('div');
+                        t.className = 'thumb';
+                        t.style.width = '44px';
+                        t.style.height = '30px';
+                        if (d && d.canvas) {
+                            const img = document.createElement('img');
+                            img.src = d.canvas.toDataURL('image/png');
+                            img.alt = side;
+                            t.appendChild(img);
+                        } else {
+                            const sp = document.createElement('span');
+                            sp.className = 'empty-dash'; sp.textContent = '—';
+                            t.appendChild(sp);
+                        }
+                        return t;
+                    };
+
+                    const thumbs = document.createElement('div');
+                    thumbs.style.display = 'flex';
+                    thumbs.style.flexDirection = 'column';
+                    thumbs.style.gap = '4px';
+                    thumbs.appendChild(makeThumb('front'));
+                    thumbs.appendChild(makeThumb('back'));
+
+                    const meta = document.createElement('div');
+                    meta.className = 'scan-meta';
+                    const label = document.createElement('div');
+                    label.className = 'label';
+                    label.textContent = 'ID ' + (i + 1) + ' (Page ' + (i + 1) + ')';
+                    const status = document.createElement('div');
+                    status.className = 'status';
+                    const fOk = !!slot.front;
+                    const bOk = !!slot.back;
+                    status.textContent = (fOk ? 'Front OK' : 'Front --') + ' / ' + (bOk ? 'Back OK' : 'Back --');
+                    status.className = 'status ' + ((fOk && bOk) ? 'ok' : ((fOk || bOk) ? 'busy' : ''));
+                    meta.appendChild(label);
+                    meta.appendChild(status);
+
+                    const btns = document.createElement('div');
+                    btns.className = 'scan-row-btns';
+                    btns.style.gap = '4px';
+
+                    const mkBtn = (text, side) => {
+                        const b = document.createElement('button');
+                        b.className = 'btn-scan btn-adjust slot-crop-btn';
+                        b.textContent = text;
+                        b.style.padding = '5px 10px';
+                        b.style.fontSize = '0.72rem';
+                        const has = !!slot[side];
+                        b.disabled = !has;
+                        b.dataset.disabled = has ? '0' : '1';
+                        b.addEventListener('click', () => openCrop(i, side));
+                        return b;
+                    };
+                    btns.appendChild(mkBtn('Crop Front', 'front'));
+                    btns.appendChild(mkBtn('Crop Back', 'back'));
+
+                    row.appendChild(thumbs);
+                    row.appendChild(meta);
+                    row.appendChild(btns);
+                    wrap.appendChild(row);
+                }
+            }
+
+            async function handleScanBatch(side) {
+                if (!agentOnline) {
+                    log('Agent offline. Start the local agent to scan.', 'err');
+                    return;
+                }
+                const n = state.pageCount;
+                const sideLabel = side === 'front' ? 'Fronts' : 'Backs';
+                try {
+                    setButtonsBusy(true);
+                    setStatusBatch(side, 'Scanning ' + sideLabel.toLowerCase() + '...', 'busy');
+                    const modeLabel = n === 1 ? '1/3 flatbed' : 'whole A4 (auto-slice into 3)';
+                    log('Scanning ' + sideLabel.toLowerCase() + ' (' + n + ' ID' + (n>1?'s':'') + ', ' + modeLabel + ')...');
+
+                    const blob = await scanDocument();
+                    const img = await loadImageFromBlob(blob);
+                    let canvas = toCanvas(img);
+                    log(sideLabel + ' raw scan: ' + canvas.width + 'x' + canvas.height + ' px.');
+
+                    canvas = autoWhiteBackground(canvas);
+
+                    let parts;
+                    if (n === 1) {
+                        parts = [canvas];
+                    } else {
+                        const bands = sliceCanvasIntoHorizontalBands(canvas, 3);
+                        parts = bands.slice(0, n);
+                        log('Sliced A4 scan into 3 horizontal bands; using ' + n + '.');
+                    }
+
+                    for (let i = 0; i < n; i++) {
+                        const part = parts[i];
+                        state.slots[i][side] = makeSlotSideData(part, side);
+                    }
+
+                    setStatusBatch(side, 'Scanned ' + n + ' ' + sideLabel.toLowerCase(), 'ok');
+                    log(sideLabel + ' ready (' + n + ' image' + (n>1?'s':'') + ').', 'ok');
+                    try { await playPing(); } catch (e) {}
+                } catch (err) {
+                    setStatusBatch(side, 'Scan failed', 'err');
+                    log(sideLabel + ' scan error: ' + (err && err.message ? err.message : err), 'err');
+                } finally {
+                    setButtonsBusy(false);
+                    updateSlotListUI();
+                    renderLayout();
+                }
+            }
+
+            function currentPaper() {
+                return PAPER_SIZES_MM[document.getElementById("paperSize").value];
+            }
+
+            function imagePhysicalSizeMm(data) {
+                const origW = data.originalCanvas.width;
+                const scaleMmPerPx = REFERENCE_WIDTH_MM / origW;
+                const wMm = data.widthPx * scaleMmPerPx;
+                const hMm = data.heightPx * scaleMmPerPx;
+                return { wMm, hMm };
+            }
+
+            function renderLayout() {
+                const paper = currentPaper();
+                const page = document.getElementById("printPage");
+                page.innerHTML = "";
+
+                const overflowNote = paper.w < REFERENCE_WIDTH_MM ? " - image overflows slightly" : "";
+                document.getElementById("pageDims").textContent = `${paper.label} ${paper.w} x ${paper.h} mm (${state.pageCount} page${state.pageCount>1?'s':''})${overflowNote}`;
+
+                for (let i = 0; i < state.pageCount; i++) {
+                    const sheet = document.createElement('div');
+                    sheet.className = 'print-page';
+                    sheet.dataset.pageIndex = String(i);
+                    sheet.style.width = paper.w + 'mm';
+                    sheet.style.height = paper.h + 'mm';
+                    sheet.style.background = state.paperBg;
+
+                    const slot = state.slots[i];
+                    if (slot.front) placeImageOnPage(sheet, i, 'front', slot.front);
+                    if (slot.back) placeImageOnPage(sheet, i, 'back', slot.back);
+
+                    const tag = document.createElement('div');
+                    tag.textContent = 'Page ' + (i+1) + ' / ID ' + (i+1);
+                    tag.style.position = 'absolute';
+                    tag.style.right = '4px';
+                    tag.style.bottom = '2px';
+                    tag.style.fontSize = '9px';
+                    tag.style.color = '#999';
+                    tag.style.fontFamily = 'monospace';
+                    tag.style.pointerEvents = 'none';
+                    tag.className = 'page-tag';
+                    sheet.appendChild(tag);
+
+                    page.appendChild(sheet);
+                }
+
+                let pageStyle = document.getElementById("pageSizeStyle");
+                if (!pageStyle) {
+                    pageStyle = document.createElement("style");
+                    pageStyle.id = "pageSizeStyle";
+                    document.head.appendChild(pageStyle);
+                }
+                pageStyle.textContent = `@page { size: ${paper.pageKeyword}; margin: 0; }`;
+
+                document.getElementById("emptyNote").style.display = anyScanned() ? "none" : "block";
+
+                applyBrightnessFilter();
+                fitPreviewScale(paper);
+            }
+
+            function placeImageOnPage(sheet, slotIndex, side, data) {
+                const { wMm, hMm } = imagePhysicalSizeMm(data);
+                const img = document.createElement("img");
+                img.className = "page-img";
+                img.dataset.slot = String(slotIndex);
+                img.dataset.side = side;
+                img.src = data.canvas.toDataURL("image/png");
+                img.alt = side + ' ' + (slotIndex+1);
+                img.draggable = false;
+                img.style.width = wMm + "mm";
+                img.style.height = hMm + "mm";
+                img.style.left = data.offsetXmm + "mm";
+                img.style.top = data.offsetYmm + "mm";
+                if (state.pickingColor) img.classList.add("picking");
+                sheet.appendChild(img);
+                enableDrag(img, slotIndex, side);
+                enableColorPick(img, slotIndex, side);
+            }
+
+            function fitPreviewScale(paper) {
+                applyPreviewZoom();
+            }
+
+            let previewZoom = 1;
+            function applyPreviewZoom() {
+                const frame = document.getElementById("pageFrame");
+                const wrap = document.getElementById("pageScaleWrap");
+                const paper = currentPaper();
+                const z = Math.max(0.25, Math.min(8, previewZoom));
+                previewZoom = z;
+                const pageW = paper.w * PX_PER_MM;
+                const pageH = paper.h * PX_PER_MM;
+                const totalH = state.pageCount * pageH + Math.max(0, state.pageCount - 1) * 18;
+                wrap.style.transform = "scale(" + z + ")";
+                frame.style.width = Math.ceil(pageW * z) + "px";
+                frame.style.height = Math.ceil(totalH * z) + "px";
+                const pct = document.getElementById("zoomPct");
+                if (pct) pct.textContent = Math.round(z * 100) + "%";
+            }
+            function setPreviewZoom(factor) {
+                previewZoom = Math.max(0.25, Math.min(8, previewZoom * factor));
+                applyPreviewZoom();
+            }
+            function fitPreviewToWindow() {
+                const preview = document.querySelector("section.preview");
+                if (!preview) return;
+                const paper = currentPaper();
+                const availW = Math.max(120, preview.clientWidth - 64);
+                const availH = Math.max(120, preview.clientHeight - 120);
+                const pageW = paper.w * PX_PER_MM;
+                const pageH = paper.h * PX_PER_MM;
+                const totalH = state.pageCount * pageH + Math.max(0, state.pageCount - 1) * 18;
+                const fit = Math.min(availW / pageW, availH / totalH);
+                previewZoom = Math.max(0.25, Math.min(8, fit));
+                applyPreviewZoom();
+            }
+
+            let drag = null;
+            function enableDrag(imgEl, slotIndex, side) {
+                imgEl.addEventListener("pointerdown", (e) => {
+                    if (state.pickingColor) return;
+                    e.preventDefault();
+                    const data = state.slots[slotIndex][side];
+                    if (!data) return;
+                    const paper = currentPaper();
+                    const sheet = imgEl.closest('.print-page');
+                    const sheetRect = sheet.getBoundingClientRect();
+                    const scale = sheetRect.width / (paper.w * PX_PER_MM);
+                    drag = { slotIndex, side, startClientX: e.clientX, startClientY: e.clientY, startOffsetXmm: data.offsetXmm, startOffsetYmm: data.offsetYmm, scale, paper };
+                    imgEl.classList.add("dragging");
+                    imgEl.setPointerCapture(e.pointerId);
+                });
+                imgEl.addEventListener("pointermove", (e) => {
+                    if (!drag || drag.slotIndex !== slotIndex || drag.side !== side) return;
+                    const data = state.slots[slotIndex][side];
+                    const dxMm = (e.clientX - drag.startClientX) / drag.scale / PX_PER_MM;
+                    const dyMm = (e.clientY - drag.startClientY) / drag.scale / PX_PER_MM;
+                    let newX = drag.startOffsetXmm + dxMm;
+                    let newY = drag.startOffsetYmm + dyMm;
+                    const { wMm, hMm } = imagePhysicalSizeMm(data);
+                    newX = Math.max(-wMm * 0.8, Math.min(drag.paper.w - wMm * 0.2, newX));
+                    newY = Math.max(-hMm * 0.8, Math.min(drag.paper.h - hMm * 0.2, newY));
+                    data.offsetXmm = newX;
+                    data.offsetYmm = newY;
+                    imgEl.style.left = newX + "mm";
+                    imgEl.style.top = newY + "mm";
+                });
+                function endDrag() {
+                    if (drag && drag.slotIndex === slotIndex && drag.side === side) {
+                        imgEl.classList.remove("dragging");
+                        drag = null;
+                    }
+                }
+                imgEl.addEventListener("pointerup", endDrag);
+                imgEl.addEventListener("pointercancel", endDrag);
+            }
+
+            function enableColorPick(imgEl, slotIndex, side) {
+                imgEl.addEventListener("click", (e) => {
+                    if (!state.pickingColor) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const data = state.slots[slotIndex][side];
+                    if (!data) return;
+                    const rect = imgEl.getBoundingClientRect();
+                    const relX = (e.clientX - rect.left) / rect.width;
+                    const relY = (e.clientY - rect.top) / rect.height;
+                    const px = Math.floor(relX * data.canvas.width);
+                    const py = Math.floor(relY * data.canvas.height);
+                    const ctx = data.canvas.getContext("2d");
+                    const pixel = ctx.getImageData(Math.max(0, Math.min(data.canvas.width - 1, px)), Math.max(0, Math.min(data.canvas.height - 1, py)), 1, 1).data;
+                    const hex = rgbToHex(pixel[0], pixel[1], pixel[2]);
+                    setPaperBg(hex);
+                    stopColorPick();
+                    log(`Background set to ${hex} (sampled from ID ${slotIndex+1} ${side}).`, "ok");
+                });
+            }
+
+            function rgbToHex(r, g, b) {
+                return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+            }
+            function setPaperBg(hex) {
+                state.paperBg = hex;
+                document.getElementById("bgColor").value = hex;
+                document.querySelectorAll('.print-page').forEach(p => p.style.background = hex);
+            }
+            function startColorPick() {
+                state.pickingColor = true;
+                document.getElementById("btnPickColor").classList.add("active");
+                document.getElementById("btnPickColor").textContent = "Click on image...";
+                document.querySelectorAll(".page-img").forEach((el) => el.classList.add("picking"));
+                log("Click anywhere on a scanned image to sample its color.");
+            }
+            function stopColorPick() {
+                state.pickingColor = false;
+                document.getElementById("btnPickColor").classList.remove("active");
+                document.getElementById("btnPickColor").textContent = "Pick from image";
+                document.querySelectorAll(".page-img").forEach((el) => el.classList.remove("picking"));
+            }
+
+            function relativeLuminance(r, g, b) { return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
+            function computeAvgLuminance(canvas) {
+                const w = canvas.width, h = canvas.height;
+                if (!w || !h) return 128;
+                const ctx = canvas.getContext("2d");
+                const data = ctx.getImageData(0, 0, w, h).data;
+                const step = 6;
+                let sum = 0, n = 0;
+                for (let y = 0; y < h; y += step) {
+                    for (let x = 0; x < w; x += step) {
+                        const i = (y * w + x) * 4;
+                        sum += relativeLuminance(data[i], data[i + 1], data[i + 2]);
+                        n++;
+                    }
+                }
+                return n ? sum / n : 128;
+            }
+            function applyBrightnessFilter() {
+                const b = `brightness(${state.brightness / 100})`;
+                document.querySelectorAll('.print-page').forEach(p => { p.style.filter = b; });
+            }
+            function setBrightness(pct) {
+                pct = Math.max(50, Math.min(180, Math.round(pct)));
+                state.brightness = pct;
+                document.getElementById("brightnessSlider").value = pct;
+                document.getElementById("brightnessValue").textContent = pct + "%";
+                applyBrightnessFilter();
+            }
+            function autoBrightness() {
+                const canvases = [];
+                state.slots.forEach(s => { if (s.front) canvases.push(s.front.canvas); if (s.back) canvases.push(s.back.canvas); });
+                if (!canvases.length) { log("Scan at least one side before using auto brightness.", "err"); return; }
+                let totalLum = 0;
+                canvases.forEach((c) => (totalLum += computeAvgLuminance(c)));
+                const avgLum = totalLum / canvases.length;
+                const TARGET_LUM = 225;
+                let factor = TARGET_LUM / Math.max(1, avgLum);
+                factor = Math.max(0.6, Math.min(1.7, factor));
+                setBrightness(Math.round(factor * 100));
+                log(`Auto brightness set to ${state.brightness}% (avg luminance ${Math.round(avgLum)}/255).`, "ok");
+            }
+
+
+            const crop = {
+                slotIndex: null,
+                side: null,
+                rotation: 0, // 0, 90, 180, 270 — clockwise, relative to originalCanvas
+                imgNaturalW: 0,
+                imgNaturalH: 0,
+                displayScale: 1,
+                x: 0,
+                y: 0,
+                w: 0,
+                h: 0,
+                mode: null,
+                startX: 0,
+                startY: 0,
+                startRect: null,
+            };
+
+            function openCrop(slotIndex, side) {
+                const data = state.slots[slotIndex][side];
+                if (!data || !data.originalCanvas) return;
+
+                crop.slotIndex = slotIndex;
+                crop.side = side;
+                // Reopen at whatever rotation was last applied on this side (if any),
+                // so the crop box lines up correctly with the stored crop below.
+                crop.rotation = data.lastCrop ? data.lastCrop.rotation || 0 : 0;
+
+                document.getElementById("cropTitle").textContent = "Crop " + (side === "front" ? "Front" : "Back");
+                document.getElementById("cropBackdrop").classList.add("open");
+
+                loadCropStageForRotation(data.lastCrop ? "stored" : "reset");
+            }
+
+            /**
+             * Rebuilds the displayed (rotated) image for the crop stage. `mode`
+             * controls how the crop box is positioned:
+             *  - "reset": cover the full rotated image (fresh scan, no prior crop)
+             *  - "stored": restore the box from state[side].lastCrop (reopening
+             *    the editor on a side that was already cropped before)
+             *  - anything else (e.g. omitted): re-map the current box
+             *    proportionally, so an in-progress crop survives a rotation
+             */
+            function loadCropStageForRotation(mode) {
+                const data = state.slots[crop.slotIndex][crop.side];
+                const rotated = rotateCanvas90(data.originalCanvas, crop.rotation);
+
+                const prevW = crop.imgNaturalW;
+                const prevH = crop.imgNaturalH;
+                const prevBox = { x: crop.x, y: crop.y, w: crop.w, h: crop.h };
+
+                crop.imgNaturalW = rotated.width;
+                crop.imgNaturalH = rotated.height;
+
+                const imgEl = document.getElementById("cropImg");
+                const newSrc = rotated.toDataURL("image/png");
+
+                function applyBoxAndPosition() {
+                    // Defer to the next frame: right after the crop modal becomes
+                    // visible (or the <img> src is set), the browser may not have
+                    // laid it out yet, so clientWidth (used by
+                    // updateCropDisplayScale) can read 0. Waiting a frame makes
+                    // sure the box is positioned against real, laid-out dimensions.
+                    requestAnimationFrame(() => {
+                        updateCropDisplayScale();
+
+                        if (mode === "stored" && data.lastCrop) {
+                            // Restore the previously-applied crop box, in the frame it
+                            // was originally recorded against.
+                            crop.x = Math.round(data.lastCrop.xFrac * crop.imgNaturalW);
+                            crop.y = Math.round(data.lastCrop.yFrac * crop.imgNaturalH);
+                            crop.w = Math.round(data.lastCrop.wFrac * crop.imgNaturalW);
+                            crop.h = Math.round(data.lastCrop.hFrac * crop.imgNaturalH);
+                        } else if (mode === "reset" || !prevW || !prevH) {
+                            crop.x = 0;
+                            crop.y = 0;
+                            crop.w = crop.imgNaturalW;
+                            crop.h = crop.imgNaturalH;
+                        } else {
+                            // Map the previous crop box (in the old orientation) onto the
+                            // newly rotated frame, so rotating mid-crop is intuitive:
+                            // a 90° clockwise turn maps (x,y,w,h) -> (prevH - y - h, x, h, w)
+                            crop.x = prevH - prevBox.y - prevBox.h;
+                            crop.y = prevBox.x;
+                            crop.w = prevBox.h;
+                            crop.h = prevBox.w;
+                        }
+
+                        positionCropBox();
+                        updateCropInfo();
+                    });
+                }
+
+                if (imgEl.src === newSrc && imgEl.complete) {
+                    // Identical data URL to what's already loaded (e.g. reopening
+                    // the editor at the same rotation as last time) — the browser
+                    // won't fire a new 'load' event for an unchanged src, so
+                    // position immediately (still deferred a frame, see above).
+                    applyBoxAndPosition();
+                } else {
+                    imgEl.onload = applyBoxAndPosition;
+                    imgEl.src = newSrc;
+                }
+            }
+
+            function rotateCropView(direction) {
+                // direction: -1 = left (counter-clockwise), +1 = right (clockwise)
+                if (!crop.side) return;
+                crop.rotation = (((crop.rotation + direction * 90) % 360) + 360) % 360;
+                loadCropStageForRotation("remap");
+            }
+
+            function updateCropDisplayScale() {
+                const imgEl = document.getElementById("cropImg");
+                const displayW = imgEl.clientWidth || imgEl.offsetWidth;
+                crop.displayScale = displayW / crop.imgNaturalW;
+            }
+
+            function positionCropBox() {
+                const box = document.getElementById("cropBox");
+                const s = crop.displayScale;
+                box.style.left = crop.x * s + "px";
+                box.style.top = crop.y * s + "px";
+                box.style.width = crop.w * s + "px";
+                box.style.height = crop.h * s + "px";
+            }
+
+            function updateCropInfo() {
+                const rotLabel = crop.rotation ? ` · rotated ${crop.rotation}°` : "";
+                document.getElementById("cropInfo").textContent = `Crop: ${Math.round(crop.w)} × ${Math.round(crop.h)} px  ·  frame ${crop.imgNaturalW} × ${crop.imgNaturalH} px${rotLabel}`;
+            }
+
+            function closeCrop() {
+                document.getElementById("cropBackdrop").classList.remove("open");
+                crop.side = null;
+                crop.rotation = 0;
+            }
+
+            function applyCrop() {
+                if (!crop.side) return;
+                const side = crop.side;
+                const data = state[side];
+
+                // Bake the rotation into a full-size rotated canvas, then crop from it.
+                const rotatedFull = rotateCanvas90(data.originalCanvas, crop.rotation);
+
+                const x = Math.max(0, Math.round(crop.x));
+                const y = Math.max(0, Math.round(crop.y));
+                const w = Math.max(1, Math.round(crop.w));
+                const h = Math.max(1, Math.round(crop.h));
+
+                const out = document.createElement("canvas");
+                out.width = w;
+                out.height = h;
+                out.getContext("2d").drawImage(rotatedFull, x, y, w, h, 0, 0, w, h);
+
+                data.canvas = out;
+                data.widthPx = w;
+                data.heightPx = h;
+
+                // Remember this crop (as fractions of the rotated frame) so it can
+                // be automatically re-applied if this side is scanned again.
+                data.lastCrop = {
+                    rotation: crop.rotation,
+                    xFrac: x / rotatedFull.width,
+                    yFrac: y / rotatedFull.height,
+                    wFrac: w / rotatedFull.width,
+                    hFrac: h / rotatedFull.height,
+                };
+
+                updateSlotListUI();
+                const rotLabel = crop.rotation ? ` (rotated ${crop.rotation}°)` : "";
+                log(`ID ${crop.slotIndex + 1} ${crop.side} cropped to ${w}×${h}px${rotLabel}.`, "ok");
+
+                closeCrop();
+                renderLayout();
+            }
+
+            function resetCropBox() {
+                // "Reset" clears back to the full, uncropped, unrotated frame —
+                // and also forgets any remembered crop for this side, so a
+                // future re-scan won't reapply the crop we just cleared.
+                crop.rotation = 0;
+                const data = state.slots[crop.slotIndex][crop.side];
+                if (data) data.lastCrop = null;
+                loadCropStageForRotation("reset");
+            }
+
+            const cropBoxEl = document.getElementById("cropBox");
+            const cropStageEl = document.getElementById("cropStage");
+
+            function getPointerPos(e) {
+                const rect = cropStageEl.getBoundingClientRect();
+                return {
+                    x: (e.clientX - rect.left) / crop.displayScale,
+                    y: (e.clientY - rect.top) / crop.displayScale,
+                };
+            }
+
+            cropBoxEl.addEventListener("pointerdown", (e) => {
+                if (e.target.classList.contains("crop-handle")) return;
+                e.preventDefault();
+                crop.mode = "move";
+                const p = getPointerPos(e);
+                crop.startX = p.x;
+                crop.startY = p.y;
+                crop.startRect = { x: crop.x, y: crop.y, w: crop.w, h: crop.h };
+                cropBoxEl.setPointerCapture(e.pointerId);
+            });
+
+            document.querySelectorAll(".crop-handle").forEach((handle) => {
+                handle.addEventListener("pointerdown", (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    crop.mode = handle.dataset.handle;
+                    const p = getPointerPos(e);
+                    crop.startX = p.x;
+                    crop.startY = p.y;
+                    crop.startRect = { x: crop.x, y: crop.y, w: crop.w, h: crop.h };
+                    handle.setPointerCapture(e.pointerId);
+                });
+            });
+
+            function onCropPointerMove(e) {
+                if (!crop.mode) return;
+                const p = getPointerPos(e);
+                const dx = p.x - crop.startX;
+                const dy = p.y - crop.startY;
+                const r = crop.startRect;
+                let x = r.x,
+                    y = r.y,
+                    w = r.w,
+                    h = r.h;
+
+                if (crop.mode === "move") {
+                    x = r.x + dx;
+                    y = r.y + dy;
+                } else {
+                    if (crop.mode.includes("w")) {
+                        x = r.x + dx;
+                        w = r.w - dx;
+                    }
+                    if (crop.mode.includes("e")) {
+                        w = r.w + dx;
+                    }
+                    if (crop.mode.includes("n")) {
+                        y = r.y + dy;
+                        h = r.h - dy;
+                    }
+                    if (crop.mode.includes("s")) {
+                        h = r.h + dy;
+                    }
+                }
+
+                if (w < 20) {
+                    if (crop.mode.includes("w")) x = r.x + r.w - 20;
+                    w = 20;
+                }
+                if (h < 20) {
+                    if (crop.mode.includes("n")) y = r.y + r.h - 20;
+                    h = 20;
+                }
+                if (x < 0) {
+                    if (crop.mode === "move") w = Math.min(w, crop.imgNaturalW);
+                    x = 0;
+                }
+                if (y < 0) {
+                    if (crop.mode === "move") h = Math.min(h, crop.imgNaturalH);
+                    y = 0;
+                }
+                if (x + w > crop.imgNaturalW) {
+                    if (crop.mode === "move") x = crop.imgNaturalW - w;
+                    else w = crop.imgNaturalW - x;
+                }
+                if (y + h > crop.imgNaturalH) {
+                    if (crop.mode === "move") y = crop.imgNaturalH - h;
+                    else h = crop.imgNaturalH - y;
+                }
+
+                crop.x = x;
+                crop.y = y;
+                crop.w = w;
+                crop.h = h;
+                positionCropBox();
+                updateCropInfo();
+            }
+
+            function onCropPointerUp() {
+                crop.mode = null;
+            }
+
+            cropStageEl.addEventListener("pointermove", onCropPointerMove);
+            cropStageEl.addEventListener("pointerup", onCropPointerUp);
+            cropStageEl.addEventListener("pointercancel", onCropPointerUp);
+
+            document.querySelectorAll(".crop-handle").forEach((h) => {
+                h.addEventListener("pointermove", onCropPointerMove);
+                h.addEventListener("pointerup", onCropPointerUp);
+                h.addEventListener("pointercancel", onCropPointerUp);
+            });
+
+            document.getElementById("cropCancel").addEventListener("click", closeCrop);
+            document.getElementById("cropReset").addEventListener("click", resetCropBox);
+            document.getElementById("cropApply").addEventListener("click", applyCrop);
+            document.getElementById("cropRotateLeft").addEventListener("click", () => rotateCropView(-1));
+            document.getElementById("cropRotateRight").addEventListener("click", () => rotateCropView(1));
+            document.getElementById("cropBackdrop").addEventListener("click", (e) => {
+                if (e.target.id === "cropBackdrop") closeCrop();
+            });
+
+
+            function printLayoutBrowser() {
+                window.print();
+            }
+
+            async function buildPagePngBlob(pageIndex) {
+                const paper = currentPaper();
+                const dpi = 600;
+                const pageWIn = mmToInches(paper.w);
+                const pageHIn = mmToInches(paper.h);
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.max(1, Math.round(pageWIn * dpi));
+                canvas.height = Math.max(1, Math.round(pageHIn * dpi));
+                const ctx = canvas.getContext("2d");
+                const bright = (state.brightness || 100) / 100;
+                if (bright !== 1) ctx.filter = "brightness(" + bright + ")";
+                ctx.fillStyle = state.paperBg || "#ffffff";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                const slot = state.slots[pageIndex];
+                function drawSide(side) {
+                    const data = slot[side];
+                    if (!data || !data.canvas) return;
+                    const { wMm, hMm } = imagePhysicalSizeMm(data);
+                    const x = (data.offsetXmm / 25.4) * dpi;
+                    const y = (data.offsetYmm / 25.4) * dpi;
+                    const w = (wMm / 25.4) * dpi;
+                    const h = (hMm / 25.4) * dpi;
+                    ctx.drawImage(data.canvas, x, y, w, h);
+                }
+                drawSide("front");
+                drawSide("back");
+                if (bright !== 1) ctx.filter = "none";
+
+                return new Promise((resolve, reject) => {
+                    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/png");
+                });
+            }
+
+            function mmToInches(mm) { return mm / 25.4; }
+
+            function openPrintModal() {
+                if (!anyScanned()) {
+                    log("Scan at least one ID before printing.", "err");
+                    return;
+                }
+                if (!agentOnline) {
+                    printLayoutBrowser();
+                    return;
+                }
+                const copiesInput = document.getElementById("printCopies");
+                if (copiesInput) copiesInput.value = "1";
+                try { if (typeof refreshDevicesPrintersOnly === "function") { refreshDevicesPrintersOnly(); } } catch (e) {}
+                const paperSel = document.getElementById("printPaper");
+                const layoutPaper = document.getElementById("paperSize").value;
+                if (paperSel && ["short", "long", "a4"].includes(layoutPaper)) {
+                    paperSel.value = layoutPaper;
+                }
+                const imgType = document.getElementById("imageType").value;
+                const wantGray = imgType === "grayscale";
+                const colorRadio = document.querySelector('input[name="printColor"][value="color"]');
+                const grayRadio = document.querySelector('input[name="printColor"][value="grayscale"]');
+                if (colorRadio && grayRadio) { grayRadio.checked = wantGray; colorRadio.checked = !wantGray; }
+                const filterInput = document.getElementById("printFilter");
+                if (filterInput) {
+                    if (localStorage.getItem("iconprint_printer_filter") === null) {
+                        localStorage.setItem("iconprint_printer_filter", "L5290, L3210");
+                    }
+                    filterInput.value = localStorage.getItem("iconprint_printer_filter") || "";
+                }
+                fillSelect(document.getElementById("printPrinter"), filterPrinters(agentDevices.printers), null);
+                const st = document.getElementById("printStatus");
+                if (st) { st.textContent = ""; st.className = "print-status"; }
+                document.getElementById("printSubmitBtn").disabled = false;
+                document.getElementById("printBackdrop").classList.add("open");
+            }
+
+            function closePrintModal() {
+                document.getElementById("printBackdrop").classList.remove("open");
+            }
+
+            async function submitAgentPrint() {
+                if (!agentOnline) { closePrintModal(); printLayoutBrowser(); return; }
+                const printerId = document.getElementById("printPrinter").value;
+                if (!printerId) {
+                    const st = document.getElementById("printStatus");
+                    if (st) { st.textContent = "Select a printer."; st.className = "print-status error"; }
+                    return;
+                }
+                const paperSize = document.getElementById("printPaper").value || "short";
+                const orientation = document.querySelector('input[name="printOrient"]:checked')?.value || "portrait";
+                const colorMode = document.querySelector('input[name="printColor"]:checked')?.value || "grayscale";
+                let copies = parseInt(document.getElementById("printCopies").value || "1", 10);
+                if (!(copies >= 1 && copies <= 99)) copies = 1;
+                // v2: always non-collated across pages (P1 x N, then P2 x N, ...)
+                const scaling = document.getElementById("printScaling").value || "actual";
+                const margins = document.getElementById("printMargins").value || "none";
+                const mediaType = document.getElementById("printMedia").value || "plain";
+                const quality = (document.getElementById("printQuality") && document.getElementById("printQuality").value) || "standard";
+
+                const paper = PAPER_SIZES_MM[paperSize] || currentPaper();
+                let pageW = mmToInches(paper.w);
+                let pageH = mmToInches(paper.h);
+                if (orientation === "landscape") { const t = pageW; pageW = pageH; pageH = t; }
+
+                const st = document.getElementById("printStatus");
+                const submitBtn = document.getElementById("printSubmitBtn");
+                if (st) { st.textContent = "Building pages..."; st.className = "print-status"; }
+                submitBtn.disabled = true;
+
+                try {
+                    // Build blobs for active pages that have content
+                    const pagesToPrint = [];
+                    for (let i = 0; i < state.pageCount; i++) {
+                        if (slotHasAny(i)) pagesToPrint.push(i);
+                    }
+                    if (!pagesToPrint.length) throw new Error("No pages to print.");
+
+                    for (let p = 0; p < pagesToPrint.length; p++) {
+                        const pageIndex = pagesToPrint[p];
+                        if (st) st.textContent = `Building page ${pageIndex+1} (${p+1}/${pagesToPrint.length})...`;
+                        const blob = await buildPagePngBlob(pageIndex);
+
+                        const fd = new FormData();
+                        fd.append("image", blob, `id-layout-p${pageIndex+1}.png`);
+                        fd.append("printer_id", printerId);
+                        fd.append("paper_size", paperSize);
+                        fd.append("orientation", orientation);
+                        fd.append("color_mode", colorMode);
+                        fd.append("copies", String(copies)); // N copies of THIS page
+                        fd.append("collate", "false");
+                        fd.append("scaling", scaling);
+                        fd.append("margins", margins);
+                        fd.append("media_type", mediaType);
+                        fd.append("quality", quality);
+                        fd.append("page_width_inches", String(pageW));
+                        fd.append("page_height_inches", String(pageH));
+
+                        if (st) st.textContent = `Submitting page ${pageIndex+1} (${p+1}/${pagesToPrint.length}), ${copies} copie(s)...`;
+                        const res = await agentFetch("/print", { method: "POST", body: fd });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok || !data.success) {
+                            throw new Error(data.error || "Print failed (" + res.status + ")");
+                        }
+                        const jobId = data.job_id;
+                        log(`Print job queued (page ${pageIndex+1}): ${jobId.slice(0,8)}`, "ok");
+                        if (st) st.textContent = `Page ${pageIndex+1} queued (${jobId.slice(0,8)}). Waiting...`;
+
+                        // Wait for completion before submitting next page to guarantee non-collated order
+                        await pollPrintJob(jobId, st);
+                        log(`Page ${pageIndex+1} print completed.`, "ok");
+                    }
+
+                    if (st) { st.textContent = `Done. Printed ${pagesToPrint.length} page(s) × ${copies} copie(s) (non-collated).`; st.className = "print-status ok"; }
+                    submitBtn.disabled = false;
+                    log("All pages printed (non-collated).", "ok");
+                } catch (err) {
+                    const msg = (err && err.job && err.job.error) || (err && err.message) || "Print job failed";
+                    if (st) { st.textContent = "Failed: " + msg; st.className = "print-status error"; }
+                    submitBtn.disabled = false;
+                    log("Print error: " + msg, "err");
+                    alert("Print error:\n\n" + msg);
+                }
+            }
+            // Wiring
+            document.getElementById('btnScanFronts').addEventListener('click', () => handleScanBatch('front'));
+            document.getElementById('btnScanBacks').addEventListener('click', () => handleScanBatch('back'));
+
+            document.getElementById('pageCount').addEventListener('change', (e) => {
+                const n = parseInt(e.target.value, 10) || 1;
+                state.pageCount = Math.max(1, Math.min(3, n));
+                cachedScanOptions = null; cachedScanOptionsKey = null;
+                // clear slots beyond pageCount? keep them but they won't show/print
+                updateSlotListUI();
+                renderLayout();
+                log(`Page count set to ${state.pageCount}. ${state.pageCount === 1 ? 'Will scan 1/3 flatbed.' : 'Will scan whole A4 and auto-slice.'}`);
+            });
+
+            document.getElementById('btnPickColor').addEventListener('click', () => {
+                if (state.pickingColor) { stopColorPick(); }
+                else {
+                    if (!anyScanned()) { log("Scan an image first, then pick a color from it.", "err"); return; }
+                    startColorPick();
+                }
+            });
+            document.getElementById("bgColor").addEventListener("input", (e) => { setPaperBg(e.target.value); });
+            document.getElementById("paperSize").addEventListener("change", renderLayout);
+            window.addEventListener("resize", () => renderLayout());
+
+            (function initPreviewZoomControls() {
+                const zoomPctBtn = document.getElementById("zoomPct");
+                zoomPctBtn.addEventListener("click", () => { previewZoom = 1; applyPreviewZoom(); });
+                document.getElementById("zoomIn").addEventListener("click", () => setPreviewZoom(1.25));
+                document.getElementById("zoomOut").addEventListener("click", () => setPreviewZoom(1 / 1.25));
+                document.getElementById("zoomFit").addEventListener("click", fitPreviewToWindow);
+                const preview = document.querySelector("section.preview");
+                if (preview) {
+                    preview.addEventListener("wheel", (e) => {
+                        if (!e.ctrlKey && !e.metaKey) return;
+                        e.preventDefault();
+                        setPreviewZoom(e.deltaY < 0 ? 1.1 : 1 / 1.1);
+                    }, { passive: false });
+                }
+            })();
+
+            document.getElementById("brightnessSlider").addEventListener("input", (e) => { setBrightness(parseInt(e.target.value, 10)); });
+            document.getElementById("btnAutoBrightness").addEventListener("click", autoBrightness);
+            document.getElementById("btnResetBrightness").addEventListener("click", () => { setBrightness(100); log("Brightness reset to 100%."); });
+
+            // Hold-to-compare
+            (function () {
+                let savedBrightness = null;
+                let comparing = false;
+                const btn = document.getElementById("btnCompareBrightness");
+                const valueEl = document.getElementById("brightnessValue");
+                function showOriginal() {
+                    if (comparing) return;
+                    comparing = true;
+                    savedBrightness = state.brightness;
+                    state.brightness = 100;
+                    applyBrightnessFilter();
+                    if (valueEl) valueEl.textContent = "original";
+                }
+                function restoreAdjusted() {
+                    if (!comparing) return;
+                    comparing = false;
+                    state.brightness = savedBrightness;
+                    savedBrightness = null;
+                    if (valueEl) valueEl.textContent = state.brightness + "%";
+                    applyBrightnessFilter();
+                }
+                btn.addEventListener("pointerdown", (e) => { e.preventDefault(); showOriginal(); });
+                btn.addEventListener("pointerup", restoreAdjusted);
+                btn.addEventListener("pointerleave", restoreAdjusted);
+                btn.addEventListener("pointercancel", restoreAdjusted);
+                btn.addEventListener("lostpointercapture", restoreAdjusted);
+                btn.addEventListener("click", (e) => e.preventDefault());
+            })();
+
+            document.getElementById("btnPrint").addEventListener("click", openPrintModal);
+            document.getElementById("printCancelBtn").addEventListener("click", closePrintModal);
+            document.getElementById("printSubmitBtn").addEventListener("click", submitAgentPrint);
+            document.getElementById("printBackdrop").addEventListener("click", (e) => { if (e.target.id === "printBackdrop") closePrintModal(); });
+            document.getElementById("printFilter").addEventListener("change", () => {
+                const v = document.getElementById("printFilter").value.trim();
+                localStorage.setItem("iconprint_printer_filter", v);
+                fillSelect(document.getElementById("printPrinter"), filterPrinters(agentDevices.printers), null);
+            });
+            document.getElementById("printFilter").addEventListener("keydown", (e) => {
+                if (e.key === "Enter") { e.preventDefault(); document.getElementById("printFilter").dispatchEvent(new Event("change")); }
+            });
+            document.getElementById("scannerSelect").addEventListener("change", () => {
+                selectedScannerId = document.getElementById("scannerSelect").value || null;
+                cachedScanOptions = null; cachedScanOptionsKey = null;
+            });
+
+            // Agent toggle
+            (function initAgentToggle() {
+                const toggle = document.getElementById("agentToggle");
+                if (!toggle) return;
+                toggle.checked = agentConnectionEnabled;
+                setAgentUI(false);
+                toggle.addEventListener("change", () => {
+                    agentConnectionEnabled = toggle.checked;
+                    setAgentEnabledPref(agentConnectionEnabled);
+                    if (agentConnectionEnabled) {
+                        log("Agent connection enabled.", "ok");
+                        startAgentPolling();
+                    } else {
+                        if (healthTimer) { clearInterval(healthTimer); healthTimer = null; }
+                        agentOnline = false;
+                        setAgentUI(false);
+                        log("Agent connection disabled.", "err");
+                    }
+                });
+            })();
+
+            // Init
+            (function initPageCount() {
+                const sel = document.getElementById('pageCount');
+                state.pageCount = parseInt(sel.value, 10) || 3;
+            })();
+            updateSlotListUI();
+            renderLayout();
+            if (agentConnectionEnabled) startAgentPolling();
+            else setAgentUI(false);
+
+        </script>
+    </body>
+</html>
