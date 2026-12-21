@@ -1,18 +1,6 @@
 <!doctype html>
 <html lang="en">
     <head>
-        <!-- Google tag (gtag.js) -->
-
-        <script async src="https://www.googletagmanager.com/gtag/js?id=G-SWGDSZH41W"></script>
-        <script>
-            window.dataLayer = window.dataLayer || [];
-            function gtag() {
-                dataLayer.push(arguments);
-            }
-            gtag("js", new Date());
-
-            gtag("config", "G-SWGDSZH41W");
-        </script>
         <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🪪</text></svg>' />
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -489,6 +477,12 @@
                 cursor: crosshair !important;
             }
 
+            .page-img,
+            .crop-box,
+            .crop-handle {
+                touch-action: none;
+            }
+
             .empty-preview-note {
                 color: #8b8678;
                 font-size: 0.85rem;
@@ -801,6 +795,18 @@
             }
 
             @media print {
+                html, body, main.layout, section.preview, .page-frame, .page-scale-wrap {
+                    height: auto !important;
+                    width: auto !important;
+                    overflow: visible !important;
+                    display: block !important;
+                    padding: 0 !important;
+                    margin: 0 !important;
+                }
+                section.controls, header.app-head, .preview-toolbar, .empty-preview-note,
+                .modal-backdrop, .print-modal-backdrop, .page-tag {
+                    display: none !important;
+                }
                 @page {
                     margin: 0;
                     size: auto;
@@ -902,7 +908,6 @@
         </style>
     </head>
     <body>
-        <iframe class="promo-banner" src="https://chefbarac.github.io/promo-banner/?app=idcopy2" width="100%" height="72" loading="lazy"></iframe>
         <header class="app-head">
             <div>
                 <h1><span class="badge-dot"></span>ID Card Scan &amp; Print v2</h1>
@@ -983,14 +988,22 @@
                 <div class="ctrl-group">
                     <h2>Brightness</h2>
                     <div class="field">
+                        <label for="brightnessPage">Adjust page</label>
+                        <select id="brightnessPage">
+                            <option value="0">Page 1 (ID 1)</option>
+                            <option value="1">Page 2 (ID 2)</option>
+                            <option value="2">Page 3 (ID 3)</option>
+                            <option value="all">All pages</option>
+                        </select>
+                    </div>
+                    <div class="field">
                         <label for="brightnessSlider">Page brightness</label>
                         <div class="brightness-row">
                             <input type="range" id="brightnessSlider" min="50" max="180" step="1" value="100" />
                             <span class="brightness-value" id="brightnessValue">100%</span>
                         </div>
                         <div class="hint">
-                            Applies to the whole printable page (both images and background together) — not each scan individually. Hold <b>Compare</b> to briefly see the before (original) vs after
-                            brightness.
+                            Brightness is stored per page. Auto Brightness measures only the page you pick (or each page on its own for <b>All pages</b>), aiming near-white. Hold <b>Compare</b> to preview original.
                         </div>
                     </div>
                     <div class="brightness-btn-row">
@@ -1026,6 +1039,7 @@
                 <div class="field hint" style="margin-top: 10px" id="printHintBrowser">
                     Agent offline — uses the browser print dialog. Set <strong>Scale</strong> to <strong>100%</strong> (not “Fit to page”).
                 </div>
+                <button type="button" class="btn-secondary" id="btnClearAll" style="width: 100%; margin-top: 14px">Clear all scans</button>
                 <div class="field hint agent-only" style="margin-top: 10px" id="printHintAgent">Agent online — opens direct print (Actual Size, no browser dialog).</div>
             </section>
 
@@ -1055,7 +1069,7 @@
         </main>
 
         <div class="print-modal-backdrop" id="printBackdrop">
-            <div class="print-modal">
+            <div class="print-modal" role="dialog" aria-modal="true" aria-label="Print">
                 <h3>Print</h3>
                 <div class="field-row">
                     <label for="printPrinter">Printer</label>
@@ -1091,13 +1105,6 @@
                     </select>
                 </div>
                 <div class="field-row">
-                    <label>Orientation</label>
-                    <div class="radio-row">
-                        <label><input type="radio" name="printOrient" value="portrait" checked /> Portrait</label>
-                        <label><input type="radio" name="printOrient" value="landscape" /> Landscape</label>
-                    </div>
-                </div>
-                <div class="field-row">
                     <label>Color</label>
                     <div class="radio-row">
                         <label><input type="radio" name="printColor" value="color" /> Color</label>
@@ -1105,12 +1112,14 @@
                     </div>
                 </div>
                 <div class="field-row">
+                    <label for="printPages">Pages</label>
+                    <input type="text" id="printPages" value="1-3" placeholder="e.g. 1-3 or 2" />
+                </div>
+                <div class="field-row">
                     <label for="printCopies">Copies</label>
                     <input type="number" id="printCopies" min="1" max="99" value="1" />
                 </div>
-                <div class="field-row">
-                    <label style="display: flex; align-items: center; gap: 8px; color: var(--text-hi); cursor: pointer"> <input type="checkbox" id="printCollate" /> Collate (agent v2 ignores this and prints non-collated: P1×N, P2×N, P3×N) </label>
-                </div>
+                <div class="field hint">Copies print non-collated: page 1 x N, then page 2 x N.</div>
                 <div class="field-row">
                     <label for="printScaling">Scaling</label>
                     <select id="printScaling">
@@ -1135,7 +1144,7 @@
 
         <!-- Word-style crop modal -->
         <div class="modal-backdrop" id="cropBackdrop">
-            <div class="crop-panel">
+            <div class="crop-panel" role="dialog" aria-modal="true" aria-label="Crop">
                 <h3 id="cropTitle">Crop Front</h3>
                 <p class="editor-sub">Drag the box or its handles to crop. Rotate in 90° steps if needed. Original pixel resolution is preserved (no resize).</p>
 
@@ -1198,9 +1207,12 @@
             function setAgentEnabledPref(on) {
                 try { localStorage.setItem(AGENT_PREF_KEY, on ? "1" : "0"); } catch (e) {}
             }
+            function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+            function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
             let agentConnectionEnabled = getAgentEnabledPref();
 
             let agentOnline = false;
+            let agentBusy = false;
             let agentDevices = { scanners: [], printers: [] };
             let selectedScannerId = null;
             let healthTimer = null;
@@ -1219,13 +1231,13 @@
             const state = {
                 pageCount: 3,
                 slots: [
-                    { front: null, back: null },
-                    { front: null, back: null },
-                    { front: null, back: null },
+                    { front: null, back: null, brightness: 100 },
+                    { front: null, back: null, brightness: 100 },
+                    { front: null, back: null, brightness: 100 },
                 ],
                 paperBg: "#ffffff",
                 pickingColor: false,
-                brightness: 100,
+                brightnessPage: 0,
             };
 
             function activeSlots() {
@@ -1259,7 +1271,7 @@
             }
 
             function getPrinterFilterPatterns() {
-                const raw = (localStorage.getItem("iconprint_printer_filter") || "").trim();
+                const raw = (lsGet("iconprint_printer_filter") || "").trim();
                 if (!raw) return [];
                 return raw.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
             }
@@ -1328,20 +1340,25 @@
                 const sc = document.getElementById("scannerSelect");
                 fillSelect(sc, agentDevices.scanners, selectedScannerId);
                 selectedScannerId = sc && sc.value ? sc.value : null;
-                if (!cachedScanOptionsKey || (cachedScanOptionsKey && !cachedScanOptionsKey.endsWith("|" + (selectedScannerId || "")))) {
-                    // keep cache logic simple
-                }
                 cachedScanOptions = null;
                 cachedScanOptionsKey = null;
             }
 
+            function timeoutSignal(ms) {
+                if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) return AbortSignal.timeout(ms);
+                const c = new AbortController();
+                setTimeout(() => c.abort(), ms);
+                return c.signal;
+            }
+
             async function checkAgentHealth() {
+                if (agentBusy) return; // agent may be mid-scan/print and slow to answer
                 if (typeof agentConnectionEnabled !== "undefined" && !agentConnectionEnabled) {
                     setAgentUI(false);
                     return;
                 }
                 try {
-                    const res = await agentFetch("/health", { cache: "no-store", signal: AbortSignal.timeout(2500) });
+                    const res = await agentFetch("/health", { cache: "no-store", signal: timeoutSignal(2500) });
                     if (!res.ok) throw new Error("health " + res.status);
                     const data = await res.json();
                     const wasOffline = !agentOnline;
@@ -1418,7 +1435,11 @@
                 const line = document.createElement("div");
                 line.className = "log-line " + (kind || "");
                 const t = new Date().toLocaleTimeString();
-                line.innerHTML = `<span class="ts">[${t}]</span>${message}`;
+                const ts = document.createElement("span");
+                ts.className = "ts";
+                ts.textContent = "[" + t + "] ";
+                line.appendChild(ts);
+                line.appendChild(document.createTextNode(String(message)));
                 box.appendChild(line);
                 box.scrollTop = box.scrollHeight;
             }
@@ -1430,11 +1451,12 @@
             }
 
             function setButtonsBusy(busy) {
+                agentBusy = busy;
                 ["btnScanFronts", "btnScanBacks", "btnPrint"].forEach((id) => {
                     const el = document.getElementById(id);
                     if (el) el.disabled = busy;
                 });
-                document.querySelectorAll(".slot-crop-btn").forEach((b) => { b.disabled = busy || b.dataset.disabled === "1"; });
+                // Allow cropping while scans are in progress (crop buttons stay enabled if image exists)
             }
 
             async function scanDocument() {
@@ -1563,7 +1585,7 @@
                     canvas: canvas,
                     widthPx: canvas.width,
                     heightPx: canvas.height,
-                    offsetXmm: 0,
+                    offsetXmm: Math.min(0, (paper.w - REFERENCE_WIDTH_MM) / 2),
                     offsetYmm: defaultY,
                     lastCrop: null,
                 };
@@ -1745,7 +1767,7 @@
                     pageStyle.id = "pageSizeStyle";
                     document.head.appendChild(pageStyle);
                 }
-                pageStyle.textContent = `@page { size: ${paper.pageKeyword}; margin: 0; }`;
+                pageStyle.textContent = `@page { size: ${paper.w}mm ${paper.h}mm; margin: 0; }`;
 
                 document.getElementById("emptyNote").style.display = anyScanned() ? "none" : "block";
 
@@ -1865,8 +1887,14 @@
                     const px = Math.floor(relX * data.canvas.width);
                     const py = Math.floor(relY * data.canvas.height);
                     const ctx = data.canvas.getContext("2d");
-                    const pixel = ctx.getImageData(Math.max(0, Math.min(data.canvas.width - 1, px)), Math.max(0, Math.min(data.canvas.height - 1, py)), 1, 1).data;
-                    const hex = rgbToHex(pixel[0], pixel[1], pixel[2]);
+                    const cw = data.canvas.width, ch = data.canvas.height;
+                    const sw = Math.min(5, cw), sh = Math.min(5, ch);
+                    const sx = Math.max(0, Math.min(cw - sw, px - 2));
+                    const sy = Math.max(0, Math.min(ch - sh, py - 2));
+                    const d = ctx.getImageData(sx, sy, sw, sh).data;
+                    let rs = 0, gs = 0, bs = 0, cnt = 0;
+                    for (let i = 0; i < d.length; i += 4) { rs += d[i]; gs += d[i + 1]; bs += d[i + 2]; cnt++; }
+                    const hex = rgbToHex(Math.round(rs / cnt), Math.round(gs / cnt), Math.round(bs / cnt));
                     setPaperBg(hex);
                     stopColorPick();
                     log(`Background set to ${hex} (sampled from ID ${slotIndex+1} ${side}).`, "ok");
@@ -1896,13 +1924,108 @@
             }
 
             function relativeLuminance(r, g, b) { return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
-            function computeAvgLuminance(canvas) {
-                const w = canvas.width, h = canvas.height;
+
+            // ---- Brightness (per page; the dropdown can also target "All pages") ----
+            function selectedBrightnessPage() {
+                const sel = document.getElementById('brightnessPage');
+                const v = parseInt(sel ? sel.value : '0', 10);
+                const max = Math.max(0, state.pageCount - 1);
+                return Math.max(0, Math.min(max, isNaN(v) ? 0 : v));
+            }
+            function isAllBrightness() {
+                const sel = document.getElementById('brightnessPage');
+                return !!sel && sel.value === 'all' && state.pageCount > 1;
+            }
+            function brightnessTargets() {
+                if (isAllBrightness()) {
+                    const all = [];
+                    for (let i = 0; i < state.pageCount; i++) all.push(i);
+                    return all;
+                }
+                return [selectedBrightnessPage()];
+            }
+            function brightnessTargetLabel() {
+                return isAllBrightness() ? 'all pages' : 'page ' + (selectedBrightnessPage() + 1);
+            }
+            function getPageBrightness(i) {
+                const slot = state.slots[i];
+                return slot && typeof slot.brightness === 'number' ? slot.brightness : 100;
+            }
+            function applyBrightnessFilter() {
+                document.querySelectorAll('.print-page').forEach((p) => {
+                    const idx = parseInt(p.dataset.pageIndex || '0', 10);
+                    const b = getPageBrightness(idx);
+                    p.style.filter = 'brightness(' + (b / 100) + ')';
+                });
+            }
+            function syncBrightnessUI() {
+                const sel = document.getElementById('brightnessPage');
+                if (sel && sel.value !== 'all' && sel.value !== String(selectedBrightnessPage())) {
+                    sel.value = String(selectedBrightnessPage());
+                }
+                const vals = brightnessTargets().map(getPageBrightness);
+                const same = vals.every((v) => v === vals[0]);
+                const slider = document.getElementById("brightnessSlider");
+                const valueEl = document.getElementById("brightnessValue");
+                if (slider) slider.value = vals[0];
+                if (valueEl) valueEl.textContent = same ? vals[0] + "%" : "mixed";
+            }
+            function syncBrightnessPageOptions() {
+                const sel = document.getElementById('brightnessPage');
+                if (!sel) return;
+                const wantAll = state.brightnessAllPref !== false; // default: All pages
+                const prev = selectedBrightnessPage();
+                sel.innerHTML = '';
+                for (let i = 0; i < state.pageCount; i++) {
+                    const o = document.createElement('option');
+                    o.value = String(i);
+                    o.textContent = 'Page ' + (i + 1) + ' (ID ' + (i + 1) + ')';
+                    sel.appendChild(o);
+                }
+                if (state.pageCount > 1) {
+                    const o = document.createElement('option');
+                    o.value = 'all';
+                    o.textContent = 'All pages';
+                    sel.appendChild(o);
+                }
+                sel.value = (wantAll && state.pageCount > 1) ? 'all' : String(Math.max(0, Math.min(state.pageCount - 1, prev)));
+                syncBrightnessUI();
+            }
+            function setBrightness(pct, pageIndex) {
+                pct = Math.max(50, Math.min(180, Math.round(pct)));
+                const targets = (typeof pageIndex === 'number') ? [pageIndex] : brightnessTargets();
+                targets.forEach((i) => { if (state.slots[i]) state.slots[i].brightness = pct; });
+                syncBrightnessUI();
+                applyBrightnessFilter();
+            }
+
+            // Region of the (already cropped) image that actually lands on the printed
+            // page, in canvas pixels. Parts hanging off the paper edge are ignored.
+            function visibleRegionPx(data) {
+                const c = data.canvas;
+                const { wMm, hMm } = imagePhysicalSizeMm(data);
+                const paper = currentPaper();
+                const sx = c.width / wMm, sy = c.height / hMm;
+                const x0 = Math.max(0, -data.offsetXmm), y0 = Math.max(0, -data.offsetYmm);
+                const x1 = Math.min(wMm, paper.w - data.offsetXmm), y1 = Math.min(hMm, paper.h - data.offsetYmm);
+                if (x1 <= x0 || y1 <= y0) return null;
+                const x = Math.max(0, Math.min(c.width - 1, Math.floor(x0 * sx)));
+                const y = Math.max(0, Math.min(c.height - 1, Math.floor(y0 * sy)));
+                const w = Math.max(1, Math.min(c.width - x, Math.ceil((x1 - x0) * sx)));
+                const h = Math.max(1, Math.min(c.height - y, Math.ceil((y1 - y0) * sy)));
+                return { x: x, y: y, w: w, h: h };
+            }
+
+            function computeAvgLuminance(canvas, rect) {
+                const rx = rect ? rect.x : 0, ry = rect ? rect.y : 0;
+                const w = rect ? rect.w : canvas.width;
+                const h = rect ? rect.h : canvas.height;
                 if (!w || !h) return 128;
                 const ctx = canvas.getContext("2d");
-                const data = ctx.getImageData(0, 0, w, h).data;
-                const step = 6;
-                let sum = 0, n = 0;
+                const data = ctx.getImageData(rx, ry, w, h).data;
+                const step = 6; // sample every 6th pixel for speed
+                let sum = 0,
+                    n = 0;
                 for (let y = 0; y < h; y += step) {
                     for (let x = 0; x < w; x += step) {
                         const i = (y * w + x) * 4;
@@ -1912,31 +2035,43 @@
                 }
                 return n ? sum / n : 128;
             }
-            function applyBrightnessFilter() {
-                const b = `brightness(${state.brightness / 100})`;
-                document.querySelectorAll('.print-page').forEach(p => { p.style.filter = b; });
-            }
-            function setBrightness(pct) {
-                pct = Math.max(50, Math.min(180, Math.round(pct)));
-                state.brightness = pct;
-                document.getElementById("brightnessSlider").value = pct;
-                document.getElementById("brightnessValue").textContent = pct + "%";
-                applyBrightnessFilter();
-            }
-            function autoBrightness() {
-                const canvases = [];
-                state.slots.forEach(s => { if (s.front) canvases.push(s.front.canvas); if (s.back) canvases.push(s.back.canvas); });
-                if (!canvases.length) { log("Scan at least one side before using auto brightness.", "err"); return; }
+
+            /**
+             * v1 auto-brightness, computed for ONE page only (that page's cropped
+             * front and back, visible area): average luminance -> aim near-white (225), clamped.
+             */
+            function computePageAutoBrightness(items) {
                 let totalLum = 0;
-                canvases.forEach((c) => (totalLum += computeAvgLuminance(c)));
-                const avgLum = totalLum / canvases.length;
+                items.forEach((it) => (totalLum += computeAvgLuminance(it.canvas, it.rect)));
+                const avgLum = totalLum / items.length;
                 const TARGET_LUM = 225;
                 let factor = TARGET_LUM / Math.max(1, avgLum);
                 factor = Math.max(0.6, Math.min(1.7, factor));
-                setBrightness(Math.round(factor * 100));
-                log(`Auto brightness set to ${state.brightness}% (avg luminance ${Math.round(avgLum)}/255).`, "ok");
+                return { pct: Math.max(50, Math.min(180, Math.round(factor * 100))), avgLum: Math.round(avgLum) };
             }
 
+            function autoBrightness() {
+                let any = false;
+                brightnessTargets().forEach((i) => {
+                    const slot = state.slots[i];
+                    const canvases = [];
+                    // Only the cropped image, and only the part that lands on the paper
+                    [slot.front, slot.back].forEach((d) => {
+                        if (!d || !d.canvas) return;
+                        const rect = visibleRegionPx(d);
+                        if (rect) canvases.push({ canvas: d.canvas, rect: rect });
+                    });
+                    if (!canvases.length) return;
+                    const r = computePageAutoBrightness(canvases);
+                    if (!r) { log("Auto brightness page " + (i + 1) + ": no card content found.", "err"); return; }
+                    any = true;
+                    slot.brightness = r.pct;
+                    log("Auto brightness page " + (i + 1) + ": " + r.pct + "% (avg luminance " + r.avgLum + "/255).", "ok");
+                });
+                if (!any) { log("Scan at least one side on the selected page before using auto brightness.", "err"); return; }
+                syncBrightnessUI();
+                applyBrightnessFilter();
+            }
 
             const crop = {
                 slotIndex: null,
@@ -1980,7 +2115,7 @@
              *  - anything else (e.g. omitted): re-map the current box
              *    proportionally, so an in-progress crop survives a rotation
              */
-            function loadCropStageForRotation(mode) {
+            function loadCropStageForRotation(mode, direction) {
                 const data = state.slots[crop.slotIndex][crop.side];
                 const rotated = rotateCanvas90(data.originalCanvas, crop.rotation);
 
@@ -2019,8 +2154,14 @@
                             // Map the previous crop box (in the old orientation) onto the
                             // newly rotated frame, so rotating mid-crop is intuitive:
                             // a 90° clockwise turn maps (x,y,w,h) -> (prevH - y - h, x, h, w)
-                            crop.x = prevH - prevBox.y - prevBox.h;
-                            crop.y = prevBox.x;
+                            if (direction < 0) {
+                                // 90° counter-clockwise: (x,y,w,h) -> (y, prevW - x - w, h, w)
+                                crop.x = prevBox.y;
+                                crop.y = prevW - prevBox.x - prevBox.w;
+                            } else {
+                                crop.x = prevH - prevBox.y - prevBox.h;
+                                crop.y = prevBox.x;
+                            }
                             crop.w = prevBox.h;
                             crop.h = prevBox.w;
                         }
@@ -2046,7 +2187,7 @@
                 // direction: -1 = left (counter-clockwise), +1 = right (clockwise)
                 if (!crop.side) return;
                 crop.rotation = (((crop.rotation + direction * 90) % 360) + 360) % 360;
-                loadCropStageForRotation("remap");
+                loadCropStageForRotation("remap", direction);
             }
 
             function updateCropDisplayScale() {
@@ -2076,9 +2217,10 @@
             }
 
             function applyCrop() {
-                if (!crop.side) return;
+                if (crop.slotIndex === null || !crop.side) return;
                 const side = crop.side;
-                const data = state[side];
+                const data = state.slots[crop.slotIndex][crop.side];
+                if (!data) return;
 
                 // Bake the rotation into a full-size rotated canvas, then crop from it.
                 const rotatedFull = rotateCanvas90(data.originalCanvas, crop.rotation);
@@ -2093,12 +2235,19 @@
                 out.height = h;
                 out.getContext("2d").drawImage(rotatedFull, x, y, w, h, 0, 0, w, h);
 
+                // Keep the image's centre point fixed on the page (v1 behaviour):
+                // cropping shrinks the picture around its centre instead of
+                // snapping it to the old top-left corner.
+                const oldPhys = imagePhysicalSizeMm(data);
                 data.canvas = out;
                 data.widthPx = w;
                 data.heightPx = h;
+                const newPhys = imagePhysicalSizeMm(data);
+                data.offsetXmm += (oldPhys.wMm - newPhys.wMm) / 2;
+                data.offsetYmm += (oldPhys.hMm - newPhys.hMm) / 2;
 
-                // Remember this crop (as fractions of the rotated frame) so it can
-                // be automatically re-applied if this side is scanned again.
+                // Remember this crop (as fractions of the rotated frame) so reopening
+                // the crop editor restores the same box.
                 data.lastCrop = {
                     rotation: crop.rotation,
                     xFrac: x / rotatedFull.width,
@@ -2252,17 +2401,20 @@
                 window.print();
             }
 
-            async function buildPagePngBlob(pageIndex) {
-                const paper = currentPaper();
-                const dpi = 600;
+            async function buildPagePngBlob(pageIndex, paperArg) {
+                const paper = paperArg || currentPaper();
+                const dpi = 300; // matches scan resolution
                 const pageWIn = mmToInches(paper.w);
                 const pageHIn = mmToInches(paper.h);
                 const canvas = document.createElement("canvas");
                 canvas.width = Math.max(1, Math.round(pageWIn * dpi));
                 canvas.height = Math.max(1, Math.round(pageHIn * dpi));
                 const ctx = canvas.getContext("2d");
-                const bright = (state.brightness || 100) / 100;
-                if (bright !== 1) ctx.filter = "brightness(" + bright + ")";
+                const bright = (getPageBrightness(pageIndex) || 100) / 100;
+                const hasCtxFilter = typeof ctx.filter === "string";
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = "high";
+                if (bright !== 1 && hasCtxFilter) ctx.filter = "brightness(" + bright + ")";
                 ctx.fillStyle = state.paperBg || "#ffffff";
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -2279,7 +2431,18 @@
                 }
                 drawSide("front");
                 drawSide("back");
-                if (bright !== 1) ctx.filter = "none";
+                if (bright !== 1 && hasCtxFilter) ctx.filter = "none";
+                if (bright !== 1 && !hasCtxFilter) {
+                    // Safari: ctx.filter unsupported, apply brightness manually
+                    const id = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const px = id.data;
+                    for (let i = 0; i < px.length; i += 4) {
+                        px[i] = Math.min(255, px[i] * bright);
+                        px[i + 1] = Math.min(255, px[i + 1] * bright);
+                        px[i + 2] = Math.min(255, px[i + 2] * bright);
+                    }
+                    ctx.putImageData(id, 0, 0);
+                }
 
                 return new Promise((resolve, reject) => {
                     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/png");
@@ -2299,6 +2462,8 @@
                 }
                 const copiesInput = document.getElementById("printCopies");
                 if (copiesInput) copiesInput.value = "1";
+                const pagesInput = document.getElementById('printPages');
+                if (pagesInput) pagesInput.value = state.pageCount === 1 ? '1' : ('1-' + state.pageCount);
                 try { if (typeof refreshDevicesPrintersOnly === "function") { refreshDevicesPrintersOnly(); } } catch (e) {}
                 const paperSel = document.getElementById("printPaper");
                 const layoutPaper = document.getElementById("paperSize").value;
@@ -2312,10 +2477,10 @@
                 if (colorRadio && grayRadio) { grayRadio.checked = wantGray; colorRadio.checked = !wantGray; }
                 const filterInput = document.getElementById("printFilter");
                 if (filterInput) {
-                    if (localStorage.getItem("iconprint_printer_filter") === null) {
-                        localStorage.setItem("iconprint_printer_filter", "L5290, L3210");
+                    if (lsGet("iconprint_printer_filter") === null) {
+                        lsSet("iconprint_printer_filter", "L5290, L3210");
                     }
-                    filterInput.value = localStorage.getItem("iconprint_printer_filter") || "";
+                    filterInput.value = lsGet("iconprint_printer_filter") || "";
                 }
                 fillSelect(document.getElementById("printPrinter"), filterPrinters(agentDevices.printers), null);
                 const st = document.getElementById("printStatus");
@@ -2328,6 +2493,28 @@
                 document.getElementById("printBackdrop").classList.remove("open");
             }
 
+            function parsePrintPages(input, maxPage) {
+                const raw = String(input || '').trim();
+                if (!raw) return null;
+                const out = [];
+                for (const part of raw.split(',')) {
+                    const t = part.trim();
+                    if (!t) continue;
+                    const m = t.match(/^(\d+)\s*-\s*(\d+)$/);
+                    if (m) {
+                        let lo = parseInt(m[1], 10), hi = parseInt(m[2], 10);
+                        if (lo > hi) { const tmp = lo; lo = hi; hi = tmp; }
+                        for (let i = lo; i <= hi; i++) if (i >= 1 && i <= maxPage && !out.includes(i - 1)) out.push(i - 1);
+                    } else if (/^\d+$/.test(t)) {
+                        const p = parseInt(t, 10);
+                        if (p >= 1 && p <= maxPage && !out.includes(p - 1)) out.push(p - 1);
+                    } else {
+                        return null;
+                    }
+                }
+                return out.length ? out : null;
+            }
+
             async function submitAgentPrint() {
                 if (!agentOnline) { closePrintModal(); printLayoutBrowser(); return; }
                 const printerId = document.getElementById("printPrinter").value;
@@ -2337,7 +2524,7 @@
                     return;
                 }
                 const paperSize = document.getElementById("printPaper").value || "short";
-                const orientation = document.querySelector('input[name="printOrient"]:checked')?.value || "portrait";
+                const orientation = "portrait"; // page PNG is always built portrait
                 const colorMode = document.querySelector('input[name="printColor"]:checked')?.value || "grayscale";
                 let copies = parseInt(document.getElementById("printCopies").value || "1", 10);
                 if (!(copies >= 1 && copies <= 99)) copies = 1;
@@ -2356,19 +2543,27 @@
                 const submitBtn = document.getElementById("printSubmitBtn");
                 if (st) { st.textContent = "Building pages..."; st.className = "print-status"; }
                 submitBtn.disabled = true;
+                agentBusy = true;
 
                 try {
-                    // Build blobs for active pages that have content
+                    // Build blobs for selected pages that have content
+                    const pagesInputVal = (document.getElementById('printPages') && document.getElementById('printPages').value) || '';
+                    let selectedPages = parsePrintPages(pagesInputVal, state.pageCount);
+                    if (!selectedPages) {
+                        if (pagesInputVal.trim()) throw new Error("Invalid Pages field. Use e.g. 1-3, 2 or 1,3.");
+                        selectedPages = [];
+                        for (let i = 0; i < state.pageCount; i++) selectedPages.push(i);
+                    }
                     const pagesToPrint = [];
-                    for (let i = 0; i < state.pageCount; i++) {
+                    for (const i of selectedPages) {
                         if (slotHasAny(i)) pagesToPrint.push(i);
                     }
-                    if (!pagesToPrint.length) throw new Error("No pages to print.");
+                    if (!pagesToPrint.length) throw new Error("No pages to print. Check the Pages field.");
 
                     for (let p = 0; p < pagesToPrint.length; p++) {
                         const pageIndex = pagesToPrint[p];
                         if (st) st.textContent = `Building page ${pageIndex+1} (${p+1}/${pagesToPrint.length})...`;
-                        const blob = await buildPagePngBlob(pageIndex);
+                        const blob = await buildPagePngBlob(pageIndex, paper);
 
                         const fd = new FormData();
                         fd.append("image", blob, `id-layout-p${pageIndex+1}.png`);
@@ -2402,15 +2597,33 @@
 
                     if (st) { st.textContent = `Done. Printed ${pagesToPrint.length} page(s) × ${copies} copie(s) (non-collated).`; st.className = "print-status ok"; }
                     submitBtn.disabled = false;
+                    agentBusy = false;
                     log("All pages printed (non-collated).", "ok");
                 } catch (err) {
                     const msg = (err && err.job && err.job.error) || (err && err.message) || "Print job failed";
                     if (st) { st.textContent = "Failed: " + msg; st.className = "print-status error"; }
                     submitBtn.disabled = false;
+                    agentBusy = false;
                     log("Print error: " + msg, "err");
                     alert("Print error:\n\n" + msg);
                 }
             }
+            function clearAllScans() {
+                if (state.pickingColor) stopColorPick();
+                state.slots = [
+                    { front: null, back: null, brightness: 100 },
+                    { front: null, back: null, brightness: 100 },
+                    { front: null, back: null, brightness: 100 },
+                ];
+                setStatusBatch("front", "Not scanned", "");
+                setStatusBatch("back", "Not scanned", "");
+                updateSlotListUI();
+                syncBrightnessUI();
+                renderLayout();
+                log("All scans cleared from memory.", "ok");
+            }
+            document.getElementById("btnClearAll").addEventListener("click", clearAllScans);
+
             // Wiring
             document.getElementById('btnScanFronts').addEventListener('click', () => handleScanBatch('front'));
             document.getElementById('btnScanBacks').addEventListener('click', () => handleScanBatch('back'));
@@ -2421,6 +2634,7 @@
                 cachedScanOptions = null; cachedScanOptionsKey = null;
                 // clear slots beyond pageCount? keep them but they won't show/print
                 updateSlotListUI();
+                syncBrightnessPageOptions();
                 renderLayout();
                 log(`Page count set to ${state.pageCount}. ${state.pageCount === 1 ? 'Will scan 1/3 flatbed.' : 'Will scan whole A4 and auto-slice.'}`);
             });
@@ -2433,8 +2647,22 @@
                 }
             });
             document.getElementById("bgColor").addEventListener("input", (e) => { setPaperBg(e.target.value); });
-            document.getElementById("paperSize").addEventListener("change", renderLayout);
-            window.addEventListener("resize", () => renderLayout());
+            (function () {
+                let lastW = currentPaper().w, lastH = currentPaper().h;
+                document.getElementById("paperSize").addEventListener("change", () => {
+                    const p = currentPaper();
+                    const dx = Math.min(0, (p.w - REFERENCE_WIDTH_MM) / 2) - Math.min(0, (lastW - REFERENCE_WIDTH_MM) / 2);
+                    const dyBack = (p.h - lastH) * 0.5;
+                    state.slots.forEach((sl) => {
+                        if (sl.front) sl.front.offsetXmm += dx;
+                        if (sl.back) { sl.back.offsetXmm += dx; sl.back.offsetYmm += dyBack; }
+                    });
+                    lastW = p.w; lastH = p.h;
+                    renderLayout();
+                });
+            })();
+            let resizeTimer = null;
+            window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(applyPreviewZoom, 150); });
 
             (function initPreviewZoomControls() {
                 const zoomPctBtn = document.getElementById("zoomPct");
@@ -2453,29 +2681,27 @@
             })();
 
             document.getElementById("brightnessSlider").addEventListener("input", (e) => { setBrightness(parseInt(e.target.value, 10)); });
+            document.getElementById("brightnessPage").addEventListener("change", (e) => { state.brightnessAllPref = (e.target.value === 'all'); syncBrightnessUI(); });
             document.getElementById("btnAutoBrightness").addEventListener("click", autoBrightness);
-            document.getElementById("btnResetBrightness").addEventListener("click", () => { setBrightness(100); log("Brightness reset to 100%."); });
+            document.getElementById("btnResetBrightness").addEventListener("click", () => { const lbl = brightnessTargetLabel(); setBrightness(100); log("Brightness reset to 100% for " + lbl + "."); });
 
-            // Hold-to-compare
+            // Hold-to-compare (selected page, or all pages)
             (function () {
-                let savedBrightness = null;
-                let comparing = false;
+                let saved = null;
                 const btn = document.getElementById("btnCompareBrightness");
                 const valueEl = document.getElementById("brightnessValue");
                 function showOriginal() {
-                    if (comparing) return;
-                    comparing = true;
-                    savedBrightness = state.brightness;
-                    state.brightness = 100;
+                    if (saved) return;
+                    saved = brightnessTargets().map((i) => [i, getPageBrightness(i)]);
+                    saved.forEach(([i]) => { if (state.slots[i]) state.slots[i].brightness = 100; });
                     applyBrightnessFilter();
                     if (valueEl) valueEl.textContent = "original";
                 }
                 function restoreAdjusted() {
-                    if (!comparing) return;
-                    comparing = false;
-                    state.brightness = savedBrightness;
-                    savedBrightness = null;
-                    if (valueEl) valueEl.textContent = state.brightness + "%";
+                    if (!saved) return;
+                    saved.forEach(([i, v]) => { if (state.slots[i]) state.slots[i].brightness = v; });
+                    saved = null;
+                    syncBrightnessUI();
                     applyBrightnessFilter();
                 }
                 btn.addEventListener("pointerdown", (e) => { e.preventDefault(); showOriginal(); });
@@ -2492,7 +2718,7 @@
             document.getElementById("printBackdrop").addEventListener("click", (e) => { if (e.target.id === "printBackdrop") closePrintModal(); });
             document.getElementById("printFilter").addEventListener("change", () => {
                 const v = document.getElementById("printFilter").value.trim();
-                localStorage.setItem("iconprint_printer_filter", v);
+                lsSet("iconprint_printer_filter", v);
                 fillSelect(document.getElementById("printPrinter"), filterPrinters(agentDevices.printers), null);
             });
             document.getElementById("printFilter").addEventListener("keydown", (e) => {
@@ -2524,12 +2750,19 @@
                 });
             })();
 
+            document.addEventListener("keydown", (e) => {
+                if (e.key !== "Escape") return;
+                if (document.getElementById("cropBackdrop").classList.contains("open")) closeCrop();
+                else if (document.getElementById("printBackdrop").classList.contains("open")) closePrintModal();
+            });
+
             // Init
             (function initPageCount() {
                 const sel = document.getElementById('pageCount');
                 state.pageCount = parseInt(sel.value, 10) || 3;
             })();
             updateSlotListUI();
+            syncBrightnessPageOptions();
             renderLayout();
             if (agentConnectionEnabled) startAgentPolling();
             else setAgentUI(false);
