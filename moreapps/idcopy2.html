@@ -1795,10 +1795,17 @@
             }
 
             function fitPreviewScale(paper) {
-                applyPreviewZoom();
+                // Default to fit-to-window so the full page is visible. Once the user
+                // manually zooms, preserve their zoom level across re-renders.
+                if (previewZoomUserSet) {
+                    applyPreviewZoom();
+                } else {
+                    fitPreviewToWindow();
+                }
             }
 
             let previewZoom = 1;
+            let previewZoomUserSet = false;
             function applyPreviewZoom() {
                 const frame = document.getElementById("pageFrame");
                 const wrap = document.getElementById("pageScaleWrap");
@@ -1816,6 +1823,7 @@
                 if (pct) pct.textContent = Math.round(z * 100) + "%";
             }
             function setPreviewZoom(factor) {
+                previewZoomUserSet = true;
                 previewZoom = Math.max(0.25, Math.min(8, previewZoom * factor));
                 applyPreviewZoom();
             }
@@ -2662,14 +2670,20 @@
                 });
             })();
             let resizeTimer = null;
-            window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(applyPreviewZoom, 150); });
+            window.addEventListener("resize", () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(() => {
+                    if (previewZoomUserSet) applyPreviewZoom();
+                    else fitPreviewToWindow();
+                }, 150);
+            });
 
             (function initPreviewZoomControls() {
                 const zoomPctBtn = document.getElementById("zoomPct");
-                zoomPctBtn.addEventListener("click", () => { previewZoom = 1; applyPreviewZoom(); });
+                zoomPctBtn.addEventListener("click", () => { previewZoomUserSet = true; previewZoom = 1; applyPreviewZoom(); });
                 document.getElementById("zoomIn").addEventListener("click", () => setPreviewZoom(1.25));
                 document.getElementById("zoomOut").addEventListener("click", () => setPreviewZoom(1 / 1.25));
-                document.getElementById("zoomFit").addEventListener("click", fitPreviewToWindow);
+                document.getElementById("zoomFit").addEventListener("click", () => { previewZoomUserSet = false; fitPreviewToWindow(); });
                 const preview = document.querySelector("section.preview");
                 if (preview) {
                     preview.addEventListener("wheel", (e) => {

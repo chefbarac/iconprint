@@ -1776,14 +1776,18 @@
             }
 
             function fitPreviewScale(paper) {
-                // Preview starts at true physical size (1 CSS px ≈ 1/96 in) so
-                // Short / A4 / Long dimensions stay accurate. Canvas zoom is
-                // applied on top; the preview pane scrolls when it exceeds the viewport.
-                applyPreviewZoom();
+                // Default to fit-to-window so the full page is visible. Once the user
+                // manually zooms, preserve their zoom level across re-renders.
+                if (previewZoomUserSet) {
+                    applyPreviewZoom();
+                } else {
+                    fitPreviewToWindow();
+                }
             }
 
             /* ---------- canvas zoom (screen only; print stays 100%) ---------- */
             let previewZoom = 1;
+            let previewZoomUserSet = false;
 
             function applyPreviewZoom() {
                 const frame = document.getElementById("pageFrame");
@@ -1801,6 +1805,7 @@
             }
 
             function setPreviewZoom(factor) {
+                previewZoomUserSet = true;
                 previewZoom = Math.max(0.25, Math.min(8, previewZoom * factor));
                 applyPreviewZoom();
             }
@@ -1950,12 +1955,13 @@
             (function initPreviewZoomControls() {
                 const zoomPctBtn = document.getElementById("zoomPct");
                 zoomPctBtn.addEventListener("click", () => {
+                    previewZoomUserSet = true;
                     previewZoom = 1;
                     applyPreviewZoom();
                 });
                 document.getElementById("zoomIn").addEventListener("click", () => setPreviewZoom(1.25));
                 document.getElementById("zoomOut").addEventListener("click", () => setPreviewZoom(1 / 1.25));
-                document.getElementById("zoomFit").addEventListener("click", fitPreviewToWindow);
+                document.getElementById("zoomFit").addEventListener("click", () => { previewZoomUserSet = false; fitPreviewToWindow(); });
 
                 const preview = document.querySelector("section.preview");
                 if (preview) {
