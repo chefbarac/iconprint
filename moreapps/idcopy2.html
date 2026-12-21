@@ -978,6 +978,7 @@
                     </div>
 
                     <div id="slotList" style="margin-top:10px;"></div>
+                    <button type="button" class="btn-scan btn-adjust" id="btnCropAll" style="margin-top: 4px" title="Auto-detect the ID boundaries on every scanned side that has not been cropped yet">Crop All (auto-detect)</button>
 
                     <p class="field hint" id="agentOfflineHint" style="margin-top: 10px">
                         Start the local Icon Print agent (<code style="font-family: var(--mono)">scan.py</code>) to enable scanning and direct printing.
@@ -1185,6 +1186,7 @@
                 </div>
 
                 <div class="crop-actions">
+                    <button type="button" class="btn-secondary" id="cropAuto" title="Detect the ID boundaries again">Auto Detect</button>
                     <button type="button" class="btn-secondary" id="cropReset">Reset</button>
                     <button type="button" class="btn-secondary" id="cropCancel">Cancel</button>
                     <button type="button" class="btn-primary" id="cropApply" style="width: auto">Apply Crop</button>
@@ -1592,6 +1594,8 @@
             }
 
             function updateSlotListUI() {
+                const cropAllBtn = document.getElementById('btnCropAll');
+                if (cropAllBtn) cropAllBtn.disabled = !anyScanned();
                 const wrap = document.getElementById('slotList');
                 wrap.innerHTML = '';
                 for (let i = 0; i < state.pageCount; i++) {
@@ -2093,6 +2097,7 @@
                 w: 0,
                 h: 0,
                 mode: null,
+                auto: false,
                 startX: 0,
                 startY: 0,
                 startRect: null,
@@ -2111,7 +2116,7 @@
                 document.getElementById("cropTitle").textContent = "Crop " + (side === "front" ? "Front" : "Back");
                 document.getElementById("cropBackdrop").classList.add("open");
 
-                loadCropStageForRotation(data.lastCrop ? "stored" : "reset");
+                loadCropStageForRotation(data.lastCrop ? "stored" : "auto"); // auto-detect only if never cropped
             }
 
             /**
@@ -2145,6 +2150,7 @@
                     // sure the box is positioned against real, laid-out dimensions.
                     requestAnimationFrame(() => {
                         updateCropDisplayScale();
+                        if (mode !== "auto") crop.auto = false;
 
                         if (mode === "stored" && data.lastCrop) {
                             // Restore the previously-applied crop box, in the frame it
@@ -2153,6 +2159,14 @@
                             crop.y = Math.round(data.lastCrop.yFrac * crop.imgNaturalH);
                             crop.w = Math.round(data.lastCrop.wFrac * crop.imgNaturalW);
                             crop.h = Math.round(data.lastCrop.hFrac * crop.imgNaturalH);
+                        } else if (mode === "auto") {
+                            const found = detectCardBounds(rotated);
+                            if (found) {
+                                crop.x = found.x; crop.y = found.y; crop.w = found.w; crop.h = found.h;
+                            } else {
+                                crop.x = 0; crop.y = 0; crop.w = crop.imgNaturalW; crop.h = crop.imgNaturalH;
+                            }
+                            crop.auto = !!found;
                         } else if (mode === "reset" || !prevW || !prevH) {
                             crop.x = 0;
                             crop.y = 0;
@@ -2215,7 +2229,7 @@
 
             function updateCropInfo() {
                 const rotLabel = crop.rotation ? ` · rotated ${crop.rotation}°` : "";
-                document.getElementById("cropInfo").textContent = `Crop: ${Math.round(crop.w)} × ${Math.round(crop.h)} px  ·  frame ${crop.imgNaturalW} × ${crop.imgNaturalH} px${rotLabel}`;
+                document.getElementById("cropInfo").textContent = `Crop: ${Math.round(crop.w)} × ${Math.round(crop.h)} px  ·  frame ${crop.imgNaturalW} × ${crop.imgNaturalH} px${rotLabel}${crop.auto ? "  ·  auto-detected" : ""}`;
             }
 
             function closeCrop() {
@@ -2224,28 +2238,121 @@
                 crop.rotation = 0;
             }
 
-            function applyCrop() {
-                if (crop.slotIndex === null || !crop.side) return;
-                const side = crop.side;
-                const data = state.slots[crop.slotIndex][crop.side];
-                if (!data) return;
+            /**
+             * Find the ID card's bounding box on a canvas whose scanner background
+             * has already been whitened. Works on an 8 px grid: a cell is "ink" if
+             * enough of its pixels are non-white. Ink cells are grouped (after a
+             * small dilation) and tiny groups (dust) are dropped. The result is
+             * padded by PAD_MM. Returns {x, y, w, h} in canvas px, or null.
+             */
+            function detectCardBounds(canvas) {
+                const W = canvas.width, H = canvas.height;
+                if (!W || !H) return null;
+                const CELL = 8, INK_LUM = 225, INK_FRAC = 0.12, PAD_MM = 4;
+                // Ignore the very edge of the scan (scanner lid shadow / dark border):
+                // detection starts EDGE_MM in from every side.
+                const EDGE_MM = 3;
+                const inset = Math.min(Math.round((EDGE_MM * W) / REFERENCE_WIDTH_MM), Math.floor(Math.min(W, H) / 4));
+                const gw = Math.ceil(W / CELL), gh = Math.ceil(H / CELL);
+                const px = canvas.getContext("2d").getImageData(0, 0, W, H).data;
+                const ink = new Uint8Array(gw * gh);
+                for (let gy = 0; gy < gh; gy++) {
+                    for (let gx = 0; gx < gw; gx++) {
+                        let n = 0, tot = 0;
+                        const y1 = Math.min(H, (gy + 1) * CELL), x1 = Math.min(W, (gx + 1) * CELL);
+                        if (gx * CELL < inset || gy * CELL < inset || x1 > W - inset || y1 > H - inset) continue; // edge band
+                        for (let y = gy * CELL; y < y1; y += 2) {
+                            for (let x = gx * CELL; x < x1; x += 2) {
+                                const i = (y * W + x) * 4;
+                                if (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2] < INK_LUM) n++;
+                                tot++;
+                            }
+                        }
+                        if (tot && n / tot >= INK_FRAC) ink[gy * gw + gx] = 1;
+                    }
+                }
+                // dilate by 2 cells so text/photo/border of one card join into one group
+                const dil = new Uint8Array(gw * gh);
+                for (let gy = 0; gy < gh; gy++) {
+                    for (let gx = 0; gx < gw; gx++) {
+                        if (!ink[gy * gw + gx]) continue;
+                        for (let dy = -2; dy <= 2; dy++) {
+                            for (let dx = -2; dx <= 2; dx++) {
+                                const yy = gy + dy, xx = gx + dx;
+                                if (yy >= 0 && yy < gh && xx >= 0 && xx < gw) dil[yy * gw + xx] = 1;
+                            }
+                        }
+                    }
+                }
+                // connected groups (8-neighbour) on the dilated grid
+                const seen = new Uint8Array(gw * gh);
+                const groups = [];
+                for (let start = 0; start < gw * gh; start++) {
+                    if (!dil[start] || seen[start]) continue;
+                    const stack = [start];
+                    seen[start] = 1;
+                    const g = { count: 0, x0: gw, y0: gh, x1: -1, y1: -1 };
+                    while (stack.length) {
+                        const c = stack.pop();
+                        const cx = c % gw, cy = (c / gw) | 0;
+                        if (ink[c]) {
+                            g.count++;
+                            if (cx < g.x0) g.x0 = cx;
+                            if (cx > g.x1) g.x1 = cx;
+                            if (cy < g.y0) g.y0 = cy;
+                            if (cy > g.y1) g.y1 = cy;
+                        }
+                        for (let dy = -1; dy <= 1; dy++) {
+                            for (let dx = -1; dx <= 1; dx++) {
+                                const yy = cy + dy, xx = cx + dx;
+                                if (yy < 0 || yy >= gh || xx < 0 || xx >= gw) continue;
+                                const n = yy * gw + xx;
+                                if (dil[n] && !seen[n]) { seen[n] = 1; stack.push(n); }
+                            }
+                        }
+                    }
+                    if (g.count) groups.push(g);
+                }
+                if (!groups.length) return null;
+                const biggest = Math.max.apply(null, groups.map((g) => g.count));
+                const minCount = Math.max(4, biggest * 0.01);
+                let x0 = gw, y0 = gh, x1 = -1, y1 = -1;
+                groups.forEach((g) => {
+                    if (g.count < minCount) return;
+                    x0 = Math.min(x0, g.x0); y0 = Math.min(y0, g.y0);
+                    x1 = Math.max(x1, g.x1); y1 = Math.max(y1, g.y1);
+                });
+                if (x1 < 0) return null;
+                const pad = Math.round((PAD_MM * W) / REFERENCE_WIDTH_MM);
+                // padded box, but never back into the excluded edge band
+                const left = Math.max(inset, x0 * CELL - pad);
+                const top = Math.max(inset, y0 * CELL - pad);
+                const right = Math.min(W - inset, (x1 + 1) * CELL + pad);
+                const bottom = Math.min(H - inset, (y1 + 1) * CELL + pad);
+                if (right - left < 20 || bottom - top < 20) return null;
+                return { x: left, y: top, w: right - left, h: bottom - top };
+            }
 
-                // Bake the rotation into a full-size rotated canvas, then crop from it.
-                const rotatedFull = rotateCanvas90(data.originalCanvas, crop.rotation);
+            /**
+             * Bake a crop into slot[slotIndex][side]. The picture shrinks around
+             * its centre point (position is not reset). Shared by Apply Crop and
+             * Crop All. rect is in px of the rotated frame.
+             */
+            function commitCrop(slotIndex, side, rotation, rect) {
+                const data = state.slots[slotIndex][side];
+                if (!data) return null;
+                const rotatedFull = rotateCanvas90(data.originalCanvas, rotation);
 
-                const x = Math.max(0, Math.round(crop.x));
-                const y = Math.max(0, Math.round(crop.y));
-                const w = Math.max(1, Math.round(crop.w));
-                const h = Math.max(1, Math.round(crop.h));
+                const x = Math.max(0, Math.min(rotatedFull.width - 1, Math.round(rect.x)));
+                const y = Math.max(0, Math.min(rotatedFull.height - 1, Math.round(rect.y)));
+                const w = Math.max(1, Math.min(rotatedFull.width - x, Math.round(rect.w)));
+                const h = Math.max(1, Math.min(rotatedFull.height - y, Math.round(rect.h)));
 
                 const out = document.createElement("canvas");
                 out.width = w;
                 out.height = h;
                 out.getContext("2d").drawImage(rotatedFull, x, y, w, h, 0, 0, w, h);
 
-                // Keep the image's centre point fixed on the page (v1 behaviour):
-                // cropping shrinks the picture around its centre instead of
-                // snapping it to the old top-left corner.
                 const oldPhys = imagePhysicalSizeMm(data);
                 data.canvas = out;
                 data.widthPx = w;
@@ -2254,22 +2361,46 @@
                 data.offsetXmm += (oldPhys.wMm - newPhys.wMm) / 2;
                 data.offsetYmm += (oldPhys.hMm - newPhys.hMm) / 2;
 
-                // Remember this crop (as fractions of the rotated frame) so reopening
-                // the crop editor restores the same box.
                 data.lastCrop = {
-                    rotation: crop.rotation,
+                    rotation: rotation,
                     xFrac: x / rotatedFull.width,
                     yFrac: y / rotatedFull.height,
                     wFrac: w / rotatedFull.width,
                     hFrac: h / rotatedFull.height,
                 };
+                return { w: w, h: h };
+            }
 
+            function applyCrop() {
+                if (crop.slotIndex === null || !crop.side) return;
+                const slotIndex = crop.slotIndex, side = crop.side, rotation = crop.rotation;
+                const r = commitCrop(slotIndex, side, rotation, { x: crop.x, y: crop.y, w: crop.w, h: crop.h });
+                if (!r) return;
                 updateSlotListUI();
-                const rotLabel = crop.rotation ? ` (rotated ${crop.rotation}°)` : "";
-                log(`ID ${crop.slotIndex + 1} ${crop.side} cropped to ${w}×${h}px${rotLabel}.`, "ok");
-
+                const rotLabel = rotation ? ` (rotated ${rotation}°)` : "";
+                log(`ID ${slotIndex + 1} ${side} cropped to ${r.w}×${r.h}px${rotLabel}.`, "ok");
                 closeCrop();
                 renderLayout();
+            }
+
+            /** Auto-crop every scanned side that has not been cropped yet. */
+            function cropAll() {
+                let done = 0, skipped = 0, failed = 0;
+                for (let i = 0; i < state.pageCount; i++) {
+                    ["front", "back"].forEach((side) => {
+                        const d = state.slots[i][side];
+                        if (!d) return;
+                        if (d.lastCrop) { skipped++; return; } // never override an existing crop
+                        const rect = detectCardBounds(d.originalCanvas);
+                        if (!rect) { failed++; log("ID " + (i + 1) + " " + side + ": no ID found to crop.", "err"); return; }
+                        commitCrop(i, side, 0, rect);
+                        done++;
+                    });
+                }
+                if (!done && !skipped && !failed) { log("Scan at least one side before using Crop All.", "err"); return; }
+                updateSlotListUI();
+                renderLayout();
+                log("Crop All: " + done + " cropped" + (skipped ? ", " + skipped + " already cropped (kept)" : "") + (failed ? ", " + failed + " not detected" : "") + ".", done ? "ok" : "");
             }
 
             function resetCropBox() {
@@ -2319,6 +2450,7 @@
 
             function onCropPointerMove(e) {
                 if (!crop.mode) return;
+                crop.auto = false;
                 const p = getPointerPos(e);
                 const dx = p.x - crop.startX;
                 const dy = p.y - crop.startY;
@@ -2397,6 +2529,8 @@
 
             document.getElementById("cropCancel").addEventListener("click", closeCrop);
             document.getElementById("cropReset").addEventListener("click", resetCropBox);
+            document.getElementById("cropAuto").addEventListener("click", () => { if (crop.side) loadCropStageForRotation("auto"); });
+            document.getElementById("btnCropAll").addEventListener("click", cropAll);
             document.getElementById("cropApply").addEventListener("click", applyCrop);
             document.getElementById("cropRotateLeft").addEventListener("click", () => rotateCropView(-1));
             document.getElementById("cropRotateRight").addEventListener("click", () => rotateCropView(1));
