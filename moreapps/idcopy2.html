@@ -2838,6 +2838,10 @@
                 }
             }
             function clearAllScans() {
+                const hasScans = state.slots.some((s) => s.front || s.back);
+                if (hasScans && !confirm("Clear all scans? This will remove all scanned images from memory.")) {
+                    return;
+                }
                 if (state.pickingColor) stopColorPick();
                 state.slots = [
                     { front: null, back: null, brightness: 100 },

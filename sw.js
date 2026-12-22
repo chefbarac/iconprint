@@ -1,5 +1,5 @@
 const PREFIX = "iconprint-cache";
-const CACHE_NAME = PREFIX + "-v2.1.45";
+const CACHE_NAME = PREFIX + "-v2.1.46";
 const PRECACHE_URLS = ["./"];
 
 // Local print/scan agent — never intercept or cache these.
